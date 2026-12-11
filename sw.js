@@ -1,8 +1,8 @@
 // DataSketch service worker
 // Bump VERSION on every deploy so installed copies pick up the new files.
-const VERSION = 'datasketch-1.5.1';
+const VERSION = 'datasketch-1.6.0';
 const ASSETS = [
-  './', 'index.html', 'manifest.webmanifest', 'css/app.css', 'js/app.js', 'js/data.js',
+  './', 'index.html', 'manifest.webmanifest', 'css/app.css', 'js/app.js', 'js/data.js', 'js/registry.js',
   'icons/favicon.svg', 'icons/favicon.ico', 'icons/favicon-16.png', 'icons/favicon-32.png', 'icons/apple-touch-icon.png',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/mark-96.png', 'icons/mark-white.svg', 'icons/wordmark.png', 'icons/wordmark-dark.png'
 ];

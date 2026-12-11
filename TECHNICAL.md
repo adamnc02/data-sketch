@@ -35,6 +35,7 @@ manifest.webmanifest    Install metadata (standalone, start_url and scope "./")
 sw.js                   Service worker: VERSION, ASSETS precache list, cache-first fetch
 css/app.css             All styles; app chrome uses CSS variables with light and dark themes
 js/data.js              Fake data engine: model defaults, generation, query(), formatting, CSV and DAX export
+js/registry.js          The visual registry: every library entry, its Power BI visualType and wells
 js/app.js               Everything else: state, storage, rendering, panels, events, sketching, SW registration
 icons/                  favicons, apple-touch-icon, PWA icons, mark.svg (vector source), mark-white.svg,
                         mark-96.png, wordmark.png, wordmark-dark.png
@@ -101,9 +102,15 @@ showHeader, logo (data URL), pageW, pageH` (default 1280 × 720).
 Visual (`vDefaults()`): `id, type, x, y, w, h, title, titleAuto, dim, periods, sort, mid, m2, legend, mode,
 ref, drill, sStyle, slider, from, to, params, cf, label, icon, action, bmId, paramId, text, fontSize, bold,
 align, textColor, src, fit, notes, ov, hidden, bind, sep, follow, upper, wide, navDir, navN, navGap, navSize, navBold, navText, navHi, navSel,
-sub, cols, open`.
+sub, cols, open, kind, ms, m3, combo, comp`.
 
-- `type`: card, column, bar, line, area, donut, table, matrix, slicer, button, pagenav, shape, text, image.
+- `type`: the renderer: card, column, bar, line, area, donut, table, matrix, slicer, kpi, gauge, funnel, treemap,
+  waterfall, scatter, decomp, button, pagenav, bmnav, shape, text, image, comp.
+- `kind`: the registry entry (§8, Visual registry), which says which Power BI visual it is. `ms` holds more measures
+  (card tiles, multi-row card, KPI tiles component), `m3` the scatter chart's size measure, `combo` keeps a column
+  chart a combo once it has had a line measure, `comp` names the library component.
+- `m2` is also the target of a KPI, gauge and the components that compare with a target, and the scatter chart's
+  Y-axis measure.
 - Text boxes: `bind` is `''` (its own `text`), `'report'` (the wireframe's name, then `sep`) or `'page'` (the
   page's name); `follow: true` places a page-name box after the report-name box (§8). `upper` and `wide`
   change how the text is drawn (`textStyle()`), never the stored `text`.
@@ -208,7 +215,7 @@ Sketch stroke: `{ tool, c, w, pts: [[x, y, pressure, tilt?], ...], shape?, fill?
   menu (`openMenu()`) for the visual under the pointer or, on empty canvas, the canvas menu. A notes textarea
   keeps the browser's own menu.
 - One `pointerdown` listener handles library drag (drag preview `.dragghost`), visual move and resize
-  (8 handles, grid snap), click and double-tap (a click opens the edit sheet and runs interactions; a second
+  (8 handles in the selection layer, grid snap), click and double-tap (a click opens the edit sheet and runs interactions; a second
   tap on the same visual within 380 ms opens the visual menu and undoes any highlight the first made; two taps
   within 380 ms and 24px on empty canvas open the canvas menu), multi-select and sketching.
 - Destructive actions use `arm(btn, label, fn)`: the first tap changes the label, the second acts. The
@@ -221,11 +228,37 @@ Sketch stroke: `{ tool, c, w, pts: [[x, y, pressure, tilt?], ...], shape?, fill?
 
 ## 8. The editor
 
+### Visual registry
+`js/registry.js` lists every library entry: `kind`, Power BI `pbi` visualType, library `group` (`GROUPS`), renderer
+`ds`, defaults `ex`, default size, and `wells` as `[role, label, source]`, where the source names the visual field a
+role is filled from (`mid`, `m2`, `m3`, `ms`, `dim`, `sub`, `legend`, `cols`, `time`, `date`, `params` and a few
+combinations such as `dim+mid+lychg` for a table's columns). Several entries share a renderer: cards (`cardVisual`,
+`card`, `multiRowCard`), donut and pie, the column and bar families, area and stacked area, and the eight slicer
+entries. Library components have `pbi: ''`, the locker folder name in `lib`, the visual types they are built from in
+`pbiTypes` and any custom visual in `custom`.
+
+- `kindOf(v)` derives the kind from the fields where they decide it (column: `mode` and the line measure or `combo`;
+  bar: `mode`; area: `mode`; slicer: `sStyle`) and keeps the stored kind elsewhere; `syncKind()` stores it.
+  `applyKind(v, kind, md)` applies an entry's defaults (stacked and 100% charts get a legend, a multi-row card two
+  more measures, a scatter chart its Y and size measures).
+- `wellsOf(v)` fills each role with measure and field names (a measure from a field-parameter slicer is named as
+  that parameter); `wellsHTML()` shows them in the edit sheet. `buildSpec()` writes the Build spec JSON.
+- The new renderers (`svgGauge`, `htmlKpi`, `svgFunnel`, `svgTreemap` with `squarify()`, `svgWaterfall`,
+  `svgScatter`, `htmlDecomp`, `htmlBmNav`, `htmlTiles`, `htmlMultiRow`, `htmlClassicCard`, `compHTML`) read the page
+  context through `vctx(v)`: slicer filters, the date range (a relative date slicer sets the last n months), and a
+  cross-highlight, which fades the same dimension and filters others. Funnel, treemap, waterfall and scatter put
+  `data-i` on their marks, so a click cross-highlights and `tip(i)` in `ui.vdata` gives the tooltip.
+- The waterfall shows each member's change against last year, building to the total change. A KPI shows the last
+  month in range against its target. The engine's budget is the same share of every member, so `targetsBy()` spreads
+  it per member (seeded) for the components that compare members with a target.
+
 ### Library and changing a visual's type
-`libHTML()` builds the library; the chevron collapses it to icons (`.lib.min`, 58px column on wide
-screens). A tap calls `libClick(type)`, which always adds a visual at a free spot (`freeSpot()`), whatever is
-selected. Change type in the visual menu lists the types (layout elements only in a template) and calls
-`changeTypeUndo()`; `changeType()` replaces the visual with the new type's defaults, keeping id, position, size, title, styling overrides,
+`libHTML()` builds the library from the registry, under group headings; the chevron collapses it to icons
+(`.lib.min`, 58px column on wide screens). A tap calls `libClick(kind)`, which always adds a visual at a free spot
+(`freeSpot()`), whatever is selected. Change type in the visual menu lists the entries by group (layout elements only
+in a template) and calls `changeTypeUndo()`; the edit sheet's Visual picker (`data-kind`) lists the entries that share
+the visual's renderer. Changing to an entry with the same renderer only applies its defaults. Otherwise
+`changeType()` replaces the visual with the new type's defaults, keeping id, position, size, title, styling overrides,
 notes and hidden state, plus measure fields between data visuals and second measure, legend and mode
 between column, bar, line and area. Bookmarks and links keep working because the id is kept. Dragging from
 the library always adds.
@@ -549,6 +582,13 @@ Safari does not. Use WebKit for layout measurements, Chromium for how things loo
   stays equal after renaming the wireframe; the stored text is unchanged by either switch; renaming a page and adding a
   page change the page name; a backup and template exported by the previous release import and open.
 - Light and dark logo; CSV export downloads.
+- Registry: every library entry adds without errors or NaN, renders, and opens an edit sheet that does not scroll
+  sideways (WebKit); a selected visual behind a neighbour shows its handle on top and resizes from it; handles are 10px
+  with a mouse and 16px with a 44px hit area on touch at Fit; Change type to a treemap and Ctrl + Z back; the Visual
+  picker turns a combo into a stacked column with a legend; the wells list role names; the Build spec has each visual's
+  visualType and filled wells; a bookmark navigator lists the page's bookmarks; a funnel bar cross-highlights and shows
+  a tooltip; a slicer filters a funnel; a relative date slicer of 6 limits a monthly line to 6 months; an old
+  wireframe without kinds imports with the right visual types.
 - Side panel hides and shows on wide screens; the panel never scrolls sideways (`scrollWidth` equals
   `clientWidth` on every tab and edit sheet, in WebKit).
 
@@ -578,8 +618,14 @@ scrolling, Add to Home Screen and offline launch.
 - **A test point near a visual's edge can land on it.** Clearing the selection changes the iPad layout by a few
   pixels, so a tap meant for empty canvas a few page pixels from a visual hits the visual. Use points clearly
   inside empty space (a locked template element counts as empty).
-- **Stacking.** Each `.vis` is its own stacking context (3D flip). A handle of a selected visual can sit
-  under a neighbour that overlaps it.
+- **Stacking.** Each `.vis` is its own stacking context (3D flip), so anything inside a visual can sit under a
+  neighbour that overlaps it. The selection outline and resize handles are therefore not inside the visual: `drawSel()`
+  draws them in `#selov`, a layer above every visual and the sketch, each box copying its visual's element position
+  (`syncSelBox()` during drags and nudges). `fit()` sets `--inv` (1 / zoom) so handles are 10px on screen with a 26px
+  hit area, and 16px with a 44px hit area on a touch screen (`pointer: coarse`), at any zoom.
+- **A position field belongs to its visual.** A typed X left in the field is applied on `change`, which fires on blur
+  after the next tap has already selected another visual. The field carries `data-vid`, so the value goes to its own
+  visual.
 - **Second measure axis.** Last year and budget share the primary axis; only other measures use the right
   axis.
 - **Shrinking the canvas is permanent.** `setSize()` moves visuals to fit; making the canvas larger again

@@ -1,7 +1,8 @@
 // DataSketch: Power BI report wireframing
 import * as D from './data.js';
+import { VISUALS, BY_KIND, GROUPS } from './registry.js';
 
-const APP_VERSION = '1.5.1';
+const APP_VERSION = '1.6.0';
 const $ = (s, r = document) => r.querySelector(s);
 const uid = D.uid;
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -47,6 +48,16 @@ const I = {
   image: ic('<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 7"/>'),
   pencil: ic('<path d="M4 20l1-5L16 4l4 4L9 19z"/><path d="M14 6l4 4"/>'),
   undo: ic('<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/>'), redo: ic('<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/>'),
+  kpi: ic('<path d="M4 18l4-4 3 2 6-7"/><path d="M14 9h3v3"/><path d="M4 21h16"/>'),
+  gauge: ic('<path d="M4 17a8 8 0 0116 0"/><path d="M12 17l4-5"/>'),
+  funnel: ic('<path d="M3 5h18M6 10h12M9 15h6M11 20h2"/>'),
+  treemap: ic('<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M12 4v16M12 13h9M3 11h9"/>'),
+  waterfall: ic('<path d="M4 20V12M9 12V7M14 7v5M19 12v8"/><path d="M4 12h5M9 7h5M14 12h5" stroke-dasharray="1.5 2"/>'),
+  scatter: ic('<path d="M4 4v16h16"/><circle cx="9" cy="14" r="1.6"/><circle cx="13" cy="9" r="2.4"/><circle cx="17" cy="13" r="1.4"/>'),
+  decomp: ic('<rect x="3" y="10" width="5" height="4" rx="1"/><rect x="15" y="4" width="6" height="4" rx="1"/><rect x="15" y="10" width="6" height="4" rx="1"/><rect x="15" y="16" width="6" height="4" rx="1"/><path d="M8 12h3M11 6v12M11 6h4M11 12h4M11 18h4"/>'),
+  bmnav: ic('<rect x="3" y="8" width="8" height="8" rx="2"/><rect x="13" y="8" width="8" height="8" rx="2"/><path d="M6 11v3l1-1 1 1v-3"/>'),
+  comp: ic('<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><path d="M17 14v6M14 17h6"/>'),
+  spec: ic('<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>'),
   menu: ic('<path d="M4 6h16M4 12h16M4 18h16"/>'), download: ic('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'), upload: ic('<path d="M12 20V9M7 14l5-5 5 5M5 4h14"/>')
 };
 const CAL = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
@@ -57,13 +68,16 @@ const TYPES = {
   card: { name: 'Card', w: 300, h: 105 }, column: { name: 'Column chart', w: 405, h: 255 }, bar: { name: 'Bar chart', w: 405, h: 255 },
   line: { name: 'Line chart', w: 600, h: 255 }, area: { name: 'Area chart', w: 600, h: 255 }, donut: { name: 'Donut chart', w: 300, h: 255 },
   table: { name: 'Table', w: 450, h: 255 }, matrix: { name: 'Matrix', w: 510, h: 300 }, slicer: { name: 'Slicer', w: 210, h: 255 }, button: { name: 'Button', w: 135, h: 45 },
-  pagenav: { name: 'Page navigator', w: 180, h: 150 },
+  pagenav: { name: 'Page navigator', w: 180, h: 150 }, bmnav: { name: 'Bookmark navigator', w: 270, h: 45 },
+  kpi: { name: 'KPI', w: 300, h: 165 }, gauge: { name: 'Gauge', w: 300, h: 210 }, funnel: { name: 'Funnel', w: 405, h: 255 }, treemap: { name: 'Treemap', w: 450, h: 255 },
+  waterfall: { name: 'Waterfall chart', w: 510, h: 255 }, scatter: { name: 'Scatter chart', w: 450, h: 300 }, decomp: { name: 'Decomposition tree', w: 600, h: 300 },
+  comp: { name: 'Library component', w: 405, h: 255 },
   shape: { name: 'Shape', w: 300, h: 300 }, text: { name: 'Text box', w: 300, h: 45 }, image: { name: 'Image', w: 150, h: 60 }
 };
 const MULTI = ['column', 'bar', 'line', 'area'];
-const DATA_TYPES = ['card', 'column', 'bar', 'line', 'area', 'donut', 'table', 'matrix'];
+const DATA_TYPES = ['card', 'column', 'bar', 'line', 'area', 'donut', 'table', 'matrix', 'kpi', 'gauge', 'funnel', 'treemap', 'waterfall', 'scatter', 'decomp', 'comp'];
 const LAYOUT_TYPES = ['shape', 'text', 'image', 'button', 'pagenav'];
-const SLICER_SIZES = { list: [210, 255], dropdown: [210, 75], tiles: [405, 75], date: [300, 120], param: [405, 75] };
+const SLICER_SIZES = { list: [210, 255], dropdown: [210, 75], tiles: [405, 75], date: [300, 120], param: [405, 75], relative: [300, 90], tree: [240, 255], text: [240, 75] };
 const HIER = ['T:Year', 'T:Quarter', 'T:Month'];
 const HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
 const FONTS = [["'Segoe UI', system-ui, sans-serif", 'Segoe UI'], ['Arial, Helvetica, sans-serif', 'Arial'], ['Verdana, sans-serif', 'Verdana'], ["'Trebuchet MS', sans-serif", 'Trebuchet MS'], ['Georgia, serif', 'Georgia']];
@@ -128,15 +142,51 @@ const dimKeyName = k => model() ? D.dimName(model(), k) : '';
 
 function vDefaults(type, md) {
   const cat = md ? md.dims.map(d => d.id) : [], pick = i => cat[i] ?? cat[0] ?? 'T:Month';
-  const dim = { column: pick(0), bar: pick(1), line: 'T:Month', area: 'T:Month', donut: pick(4), table: pick(2), matrix: pick(1), slicer: pick(1) }[type] || '';
+  const dim = { column: pick(0), bar: pick(1), line: 'T:Month', area: 'T:Month', donut: pick(4), table: pick(2), matrix: pick(1), slicer: pick(1), funnel: pick(0), treemap: pick(1), waterfall: pick(0), scatter: pick(0), decomp: pick(1), comp: pick(0) }[type] || '';
   return {
     type, title: '', titleAuto: true, dim, periods: D.isTime(dim) ? D.TIME_PERIODS[dim] : 12, sort: 'value', mid: md?.measures[0]?.id || '', m2: '', legend: '', mode: 'clustered',
     ref: 'none', drill: true, sStyle: 'list', slider: true, from: 12, to: 23, params: md ? md.measures.slice(0, 3).map(m => m.id) : [], cf: 'none',
     label: 'Button', icon: 'none', action: 'none', bmId: '', paramId: '', text: 'Text', fontSize: 16, bold: false, align: 'left', textColor: '#252423',
     src: null, fit: 'contain', notes: '', ov: {}, hidden: false, bind: '', sep: '', follow: false, upper: false, wide: false,
     navDir: 'vertical', navN: 3, navGap: 6, navSize: 13, navBold: true, navText: '#ffffff', navHi: true, navSel: '',
-    sub: type === 'matrix' && cat.length > 1 ? [pick(0)] : [], cols: '', open: type === 'matrix' ? ['0'] : []
+    sub: (type === 'matrix' || type === 'decomp') && cat.length > 1 ? [pick(0)] : [], cols: '', open: type === 'matrix' ? ['0'] : [],
+    kind: '', ms: [], m3: '', combo: false, comp: ''
   };
+}
+/* ---------- visual registry ---------- */
+// v.kind is the library entry (js/registry.js): it says which Power BI visual this is and which wells it fills. For
+// column, bar, area and slicer visuals it follows mode, the line measure and the slicer style (syncKind).
+const SLICER_KIND = { list: 'slicerList', dropdown: 'slicerDropdown', date: 'slicerBetween', relative: 'slicerRelative', tree: 'listSlicer', tiles: 'buttonSlicer', param: 'paramSlicer', text: 'textSlicer' };
+const ONE_KIND = { line: 'lineChart', table: 'tableEx', matrix: 'pivotTable', kpi: 'kpi', gauge: 'gauge', funnel: 'funnel', treemap: 'treemap', waterfall: 'waterfallChart', scatter: 'scatterChart', decomp: 'decompositionTreeVisual', button: 'actionButton', pagenav: 'pageNavigator', bmnav: 'bookmarkNavigator', shape: 'shape', text: 'textbox', image: 'image' };
+function kindOf(v) {
+  switch (v.type) {
+    case 'column': if (v.combo || v.m2) return v.mode === 'clustered' ? 'lineClusteredColumnComboChart' : 'lineStackedColumnComboChart'; return { stacked: 'columnChart', pct: 'hundredPercentStackedColumnChart' }[v.mode] || 'clusteredColumnChart';
+    case 'bar': return { stacked: 'barChart', pct: 'hundredPercentStackedBarChart' }[v.mode] || 'clusteredBarChart';
+    case 'area': return v.mode === 'stacked' ? 'stackedAreaChart' : 'areaChart';
+    case 'donut': return v.kind === 'pieChart' ? 'pieChart' : 'donutChart';
+    case 'card': return ['card', 'multiRowCard'].includes(v.kind) ? v.kind : 'cardVisual';
+    case 'slicer': return SLICER_KIND[v.sStyle] || 'slicerList';
+    case 'comp': return BY_KIND['comp:' + v.comp] ? 'comp:' + v.comp : 'comp:kpiBar';
+  }
+  return ONE_KIND[v.type] || v.type;
+}
+function syncKind(v) { if (v.type === 'column' && v.m2) v.combo = true; v.kind = kindOf(v); return v; }
+const entryOf = v => BY_KIND[v.kind] || BY_KIND[kindOf(v)];
+const kName = v => entryOf(v)?.name || TYPES[v.type].name;
+const kSize = e => e.ds === 'slicer' && SLICER_SIZES[e.ex?.sStyle] ? SLICER_SIZES[e.ex.sStyle] : [e.w || TYPES[e.ds].w, e.h || TYPES[e.ds].h];
+// Applies a library entry's defaults to a new visual or one changed to it.
+function applyKind(v, kind, md) {
+  const e = BY_KIND[kind]; Object.assign(v, clone(e.ex || {})); v.kind = kind;
+  const ms = md ? md.measures.map(m => m.id) : [];
+  if (v.type === 'column' && !e.ex?.combo) { v.combo = false; v.m2 = ''; }
+  if (kind === 'multiRowCard' && !v.ms.length) v.ms = ms.filter(id => id !== v.mid).slice(0, 2);
+  if (kind === 'comp:revenueTiles' && !v.ms.length) v.ms = ms.filter(id => id !== v.mid).slice(0, 5);
+  if (v.type === 'scatter') { if (!ms.includes(v.m2)) v.m2 = ms.find(id => id !== v.mid) || ''; if (!ms.includes(v.m3)) v.m3 = ms.find(id => id !== v.mid && id !== v.m2) || ''; }
+  // Stacked and 100% charts only look stacked with a legend, so they start with one.
+  const stack = ['columnChart', 'hundredPercentStackedColumnChart', 'barChart', 'hundredPercentStackedBarChart', 'stackedAreaChart'].includes(kind);
+  if ((stack || ['comp:toggleLegend', 'comp:revenueTiles'].includes(kind)) && (!v.legend || v.legend === v.dim) && md) v.legend = md.dims.find(d => d.id !== v.dim)?.id || '';
+  if (v.type === 'slicer' && ['date', 'relative'].includes(v.sStyle) === false && (D.isTime(v.dim) || !v.dim)) v.dim = md?.dims[0]?.id || '';
+  return syncKind(v);
 }
 function mkPage(name, ex = {}) { return { id: uid(), name, visuals: [], bookmarks: [], activeBm: '', sketch: [], ...ex }; }
 function mkV(type, x, y, w, h, ex = {}, md = null) { return { id: uid(), ...vDefaults(type, md), x, y, w, h, ...ex }; }
@@ -148,8 +198,14 @@ function autoTitle(v) {
   const m = measOf(mOf(v))?.name || 'Measure', dn = dimKeyName(v.dim) || 'item';
   switch (v.type) {
     case 'card': return m;
-    case 'slicer': return v.sStyle === 'param' ? 'Measure' : v.sStyle === 'date' ? 'Date' : dn;
-    case 'button': case 'pagenav': case 'shape': case 'text': case 'image': return '';
+    case 'slicer': return v.sStyle === 'param' ? 'Measure' : ['date', 'relative'].includes(v.sStyle) ? 'Date' : dn;
+    case 'button': case 'pagenav': case 'bmnav': case 'shape': case 'text': case 'image': return '';
+    case 'kpi': case 'gauge': return m;
+    case 'scatter': return `${m} and ${measOf(v.m2)?.name || m} by ${dn}`;
+    case 'waterfall': return `${m} change vs last year by ${dn}`;
+    case 'decomp': return `${m} breakdown`;
+    case 'treemap': case 'funnel': return `${m} by ${dn}${v.type === 'treemap' && v.legend && v.legend !== v.dim ? ` and ${dimKeyName(v.legend)}` : ''}`;
+    case 'comp': return ['kpiBar', 'appCard', 'revenueTiles', 'calHeat', 'segBars'].includes(v.comp) ? `${m}${v.comp === 'segBars' ? ` vs target by ${dn}` : ''}` : entryOf(v)?.name || '';
     case 'matrix': return `${m} by ${mxLevels(v).map(dimKeyName).join(' and ') || 'item'}${mxCols(v) ? ` and ${dimKeyName(v.cols)}` : ''}`;
   }
   let m2 = '';
@@ -158,7 +214,7 @@ function autoTitle(v) {
   return `${m}${m2} by ${dn}${lg}`;
 }
 const tTitle = v => v.titleAuto ? autoTitle(v) : v.title;
-const vName = v => v.type === 'text' ? `Text: ${v.bind === 'report' ? 'Report name' : v.bind === 'page' ? 'Page name' : trunc(v.text || '', 28)}` : v.type === 'image' ? 'Image' : v.type === 'button' ? `${v.label || (v.icon !== 'none' ? v.icon[0].toUpperCase() + v.icon.slice(1) : '') || 'Untitled'} button` : (tTitle(v) || TYPES[v.type].name);
+const vName = v => v.type === 'text' ? `Text: ${v.bind === 'report' ? 'Report name' : v.bind === 'page' ? 'Page name' : trunc(v.text || '', 28)}` : v.type === 'image' ? 'Image' : v.type === 'button' ? `${v.label || (v.icon !== 'none' ? v.icon[0].toUpperCase() + v.icon.slice(1) : '') || 'Untitled'} button` : (tTitle(v) || kName(v));
 
 /* ---------- seed content ---------- */
 function logisticsModel() {
@@ -186,14 +242,15 @@ function navDemo(t) {
   const vis = [V('card', 90, 75, 285, 105, { mid: shp }), V('card', 390, 75, 285, 105, { mid: ot }), V('card', 690, 75, 285, 105, { mid: late }), V('card', 990, 75, 285, 105, { mid: cost }),
     V('line', 90, 195, 585, 510, { mid: shp, legend: reg, notes: 'Page header and nav rail come from the Northwind Logistics template. Edit them from the template on the home screen.' }),
     V('column', 690, 195, 585, 510, { mid: late, dim: depot, m2: ot, ref: 'target', notes: 'Combo chart: late deliveries with on-time % on the right axis. Glasgow is set up as the problem depot.' })];
+  vis.forEach(syncKind);
   return { id: uid(), name: 'Operations', templateId: t.id, updated: Date.now() + 1, settings: clone(t.settings), grid: { size: 15, snap: true, show: true }, notesMode: 'hidden', pages: [mkPage('Overview', { visuals: vis })], model: md };
 }
 function seed() {
-  const t = navTpl();
+  const t = navTpl(); t.visuals.forEach(syncKind);
   return { version: 1, templates: [t], wireframes: [navDemo(t)] };
 }
 function normalize() {
-  const nv = (a, md) => (a || []).map(v => ({ ...vDefaults(v.type, md), ...v, ov: v.ov || {} }));
+  const nv = (a, md) => (a || []).filter(v => TYPES[v.type]).map(v => syncKind({ ...vDefaults(v.type, md), ...v, ov: v.ov || {} }));
   store.templates.forEach(t => { t.settings = { ...clone(BASE), ...t.settings }; t.visuals = nv(t.visuals); t.grid = t.grid || { size: 15, snap: true, show: true }; t.notesMode = 'hidden'; t.bookmarks = []; });
   store.wireframes.forEach(w => {
     w.settings = { ...clone(BASE), ...w.settings }; w.model = w.model || D.defaultModel();
@@ -208,10 +265,10 @@ function normalize() {
 
 /* ---------- data for visuals ---------- */
 function dateRange() {
-  const ds = pg().visuals.filter(v => v.type === 'slicer' && v.sStyle === 'date' && !v.hidden);
+  const ds = pg().visuals.filter(v => v.type === 'slicer' && ['date', 'relative'].includes(v.sStyle) && !v.hidden);
   if (!ds.length) return null;
   let a = 0, b = D.N_MONTHS - 1;
-  ds.forEach(v => { a = Math.max(a, Math.min(v.from, v.to)); b = Math.min(b, Math.max(v.from, v.to)); });
+  ds.forEach(v => { const [f, t] = v.sStyle === 'relative' ? [D.N_MONTHS - clamp(v.periods || 12, 1, D.N_MONTHS), D.N_MONTHS - 1] : [Math.min(v.from, v.to), Math.max(v.from, v.to)]; a = Math.max(a, f); b = Math.min(b, t); });
   return [a, Math.max(a, b)];
 }
 function slicerFilters(exceptId) {
@@ -343,9 +400,9 @@ function refLine(v, base, x1, x2, Y, horiz, fmt) {
 function svgCart(v, S, W, H, d) {
   const lab = d.labels, keys = d.keys, ser = d.series, s2 = d.s2, n = lab.length, K = ser.length;
   const col = k => K === 1 && S.color ? S.color : S.palette[k % S.palette.length], c2 = S.palette[K % S.palette.length];
-  const stacked = v.type === 'column' && K > 1 && v.mode !== 'clustered', pct = stacked && v.mode === 'pct';
+  const stacked = v.type === 'column' && K > 1 && v.mode !== 'clustered', pct = stacked && v.mode === 'pct', sArea = v.type === 'area' && K > 1 && v.mode === 'stacked';
   const sums = lab.map((_, i) => ser.reduce((a, s) => a + (s.vals[i] || 0), 0));
-  const same = s2 && s2.same && !pct, base1 = stacked ? Math.max(...sums) : Math.max(...ser.flatMap(s => s.vals.map(x => x || 0)));
+  const same = s2 && s2.same && !pct, base1 = stacked || sArea ? Math.max(...sums) : Math.max(...ser.flatMap(s => s.vals.map(x => x || 0)));
   const max = pct ? 1 : niceMax(Math.max(base1, same ? Math.max(...s2.vals.map(x => x || 0)) : 0) * 1.1), max2 = s2 ? (same ? max : niceMax(Math.max(...s2.vals.map(x => x || 0)) * 1.1)) : 1;
   const fv = x => pct ? Math.round(x * 100) + '%' : d.fmt(x), legend = S.legend && (K > 1 || !!s2), lg = legend ? 20 : 0;
   const left = S.axisLabels ? 44 : 8, right = s2 && !same && S.axisLabels ? 44 : 10, bottom = S.axisLabels ? 20 : 8, top = lg + (S.dataLabels ? 16 : 8);
@@ -379,9 +436,11 @@ function svgCart(v, S, W, H, d) {
       if (S.axisLabels && i % step === 0) o += `<text x="${x0 + gw / 2}" y="${H - 5}" text-anchor="middle">${esc(trunc(lab[i], Math.max(4, Math.floor(band * step / 6))))}</text>`;
     });
   } else {
+    const below = lab.map(() => 0);
     ser.forEach((s, k) => {
-      const pts = s.vals.map((val, i) => [cx(i), Y(val)]), p = pts.map((q, i) => (i ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' ');
-      if (v.type === 'area') o += `<path d="${p} L${pts[n - 1][0].toFixed(1)} ${top + ph} L${pts[0][0].toFixed(1)} ${top + ph} Z" fill="${col(k)}" opacity="${K > 1 ? .16 : .28}"/>`;
+      const lo = below.slice(), pts = s.vals.map((val, i) => [cx(i), Y(sArea ? (below[i] += val || 0) : val)]), p = pts.map((q, i) => (i ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' ');
+      if (sArea) o += `<path d="${p} ${lo.map((x, i) => `L${cx(n - 1 - i).toFixed(1)} ${Y(lo[n - 1 - i]).toFixed(1)}`).join(' ')} Z" fill="${col(k)}" opacity=".55"/>`;
+      else if (v.type === 'area') o += `<path d="${p} L${pts[n - 1][0].toFixed(1)} ${top + ph} L${pts[0][0].toFixed(1)} ${top + ph} Z" fill="${col(k)}" opacity="${K > 1 ? .16 : .28}"/>`;
       o += `<path d="${p}" fill="none" stroke="${col(k)}" stroke-width="2" stroke-linejoin="round"/>`;
       pts.forEach((q, i) => {
         if (v.type === 'line' && n <= 40) o += `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="2.6" fill="${col(k)}"/>`;
@@ -426,7 +485,7 @@ function svgBar(v, S, W, H, d) {
 }
 function svgDonut(v, S, W, H, d) {
   const vals = d.series[0].vals.map(x => Math.max(0, x || 0)), lab = d.labels, tot = vals.reduce((a, b) => a + b, 0) || 1, lw = S.legend ? Math.min(130, W * .44) : 0;
-  const cx = (W - lw) / 2, cy = H / 2, r = Math.max(12, Math.min((W - lw) / 2, H / 2) - 6), ri = r * .58; let a0 = -Math.PI / 2, o = '';
+  const cx = (W - lw) / 2, cy = H / 2, r = Math.max(12, Math.min((W - lw) / 2, H / 2) - 6), ri = v.kind === 'pieChart' ? 0 : r * .58; let a0 = -Math.PI / 2, o = '';
   vals.forEach((val, i) => {
     const f = val / tot, a1 = a0 + Math.max(f, 1e-6) * Math.PI * 2, lg = f > .5 ? 1 : 0, c = S.palette[i % S.palette.length], Pt = (rad, a) => [(cx + rad * Math.cos(a)).toFixed(1), (cy + rad * Math.sin(a)).toFixed(1)];
     const [x0, y0] = Pt(r, a0), [x1, y1] = Pt(r, a1), [x2, y2] = Pt(ri, a1), [x3, y3] = Pt(ri, a0);
@@ -465,12 +524,22 @@ function htmlSlicer(v) {
   const st = v.sStyle || 'list';
   if (st === 'param') { const o = v.params.filter(id => measOf(id)), sel = clamp(ui.paramSel[v.id] || 0, 0, Math.max(0, o.length - 1)); return `<div class="fill"><div class="vtiles">${o.map((id, i) => `<span data-p="${i}" class="${i === sel ? 'on' : ''}">${esc(measOf(id).name)}</span>`).join('') || '<span>Choose measures in the edit sheet</span>'}</div></div>`; }
   if (st === 'date') { const a = Math.min(v.from, v.to), b = Math.max(v.from, v.to), mx = D.N_MONTHS - 1; return `<div class="fill"><div class="vdate"><span>${D.monthLabel(a)} ${CAL}</span><span>${D.monthLabel(b)} ${CAL}</span></div>${v.slider ? `<div class="vslider"><b style="left:${a / mx * 100}%;right:${100 - b / mx * 100}%"></b><i style="left:${a / mx * 100}%"></i><i style="left:${b / mx * 100}%"></i></div>` : ''}</div>`; }
+  if (st === 'relative') return `<div class="fill"><div class="vrel"><span>Last</span><span>${clamp(v.periods || 12, 1, D.N_MONTHS)}</span><span>Months</span></div></div>`;
+  if (st === 'text') return `<div class="fill"><div class="vdd vsearch"><span aria-hidden="true">⌕</span>Search ${esc(dimKeyName(v.dim) || '')}</div></div>`;
   const lab = slicerMembers(v), on = ui.slicerSel[v.id] ?? -1;
+  if (st === 'tree') {
+    const k2 = (v.sub || []).find(k => k !== v.dim && model().dims.some(d => d.id === k)) || model().dims.find(d => d.id !== v.dim)?.id, kids = k2 ? D.memberNames(model().dims.find(d => d.id === k2)) : [];
+    return `<div class="fill"><ul class="vsl">${lab.map((l, i) => `<li data-i="${i}"><span class="tw">${i === 0 && kids.length ? '▾' : '▸'}</span><span class="cb ${i === on ? 'on' : ''}"></span>${esc(l)}</li>${i === 0 ? kids.map(c => `<li class="kid"><span class="cb"></span>${esc(c)}</li>`).join('') : ''}`).join('')}</ul></div>`;
+  }
   if (st === 'tiles') return `<div class="fill"><div class="vtiles">${lab.map((l, i) => `<span data-i="${i}" class="${i === on ? 'on' : ''}">${esc(l)}</span>`).join('')}</div></div>`;
   if (st === 'dropdown') return `<div class="fill"><div class="vdd" data-dd>${on >= 0 && lab[on] ? esc(lab[on]) : 'All'}<span aria-hidden="true">▾</span></div></div>`;
   return `<div class="fill"><ul class="vsl">${lab.map((l, i) => `<li data-i="${i}"><span class="cb ${i === on ? 'on' : ''}"></span>${esc(l)}</li>`).join('')}</ul></div>`;
 }
 function htmlCard(v, S, W, H, d) {
+  const ids = [mOf(v), ...(v.ms || [])].filter((id, i, a) => measOf(id) && a.indexOf(id) === i);
+  if (v.kind === 'card') return htmlClassicCard(v, S, W, H);
+  if (v.kind === 'multiRowCard') return htmlMultiRow(v, S, W, H, ids);
+  if (ids.length > 1) return htmlTiles(v, S, W, H, ids);
   const val = d.series[0].vals[0], ly = d.ly ? d.ly[0] : null, fs = Math.round(Math.min(H * .42, W * .17));
   let ch = '';
   if (ly != null && isFinite(ly) && ly !== 0) {
@@ -480,12 +549,12 @@ function htmlCard(v, S, W, H, d) {
   return `<div class="vcard"><div class="vcv" style="font-size:${fs}px;color:${S.color || '#252423'}">${d.fmt(val)}</div><div class="vcl">${esc(tTitle(v))}</div>${H > 80 && ch ? `<div class="vcd">${ch}</div>` : ''}</div>`;
 }
 function frontHTML(v, S) {
-  const t = v.type, title = tTitle(v), showT = !['card', 'button', 'pagenav', 'text', 'image'].includes(t) && !!title, np = ['button', 'pagenav', 'text', 'image'].includes(t) || (t === 'shape' && !showT), pad = np ? 0 : 10;
+  const t = v.type, title = tTitle(v), showT = !['card', 'kpi', 'button', 'pagenav', 'bmnav', 'text', 'image', 'comp'].includes(t) && !!title, np = ['button', 'pagenav', 'bmnav', 'text', 'image'].includes(t) || (t === 'shape' && !showT) || v.comp === 'leftRail', pad = np ? 0 : 10;
   const th = showT ? Math.round(S.titleSize * 1.333 * 1.35) + 6 : 0, W = Math.max(20, v.w - pad * 2 - 2), H = Math.max(20, v.h - pad * 2 - 2 - th);
   const bg = t === 'button' ? (S.color || S.palette[0]) : t === 'shape' ? (S.color || S.visualBg) : (t === 'text' || t === 'image') ? (S.color || 'transparent') : S.visualBg;
   let body = '';
   if (DATA_TYPES.includes(t)) {
-    const d = t === 'matrix' ? computeMatrix(v) : computeV(v);
+    const d = t === 'matrix' ? computeMatrix(v) : ['column', 'bar', 'line', 'area', 'donut', 'table', 'card'].includes(t) ? computeV(v) : (measOf(mOf(v)) ? {} : null);
     if (!d) body = '<div class="imgph">Choose a measure</div>';
     else switch (t) {
       case 'column': case 'line': case 'area': body = svgCart(v, S, W, H, d); break;
@@ -494,15 +563,24 @@ function frontHTML(v, S) {
       case 'table': body = htmlTable(v, S, d); break;
       case 'matrix': body = htmlMatrix(v, S, d); break;
       case 'card': body = htmlCard(v, S, W, H, d); break;
+      case 'kpi': body = htmlKpi(v, S, W, H); break;
+      case 'gauge': body = svgGauge(v, S, W, H); break;
+      case 'funnel': body = svgFunnel(v, S, W, H); break;
+      case 'treemap': body = svgTreemap(v, S, W, H); break;
+      case 'waterfall': body = svgWaterfall(v, S, W, H); break;
+      case 'scatter': body = svgScatter(v, S, W, H); break;
+      case 'decomp': body = htmlDecomp(v, S); break;
+      case 'comp': body = compHTML(v, S, W, H); break;
     }
   } else switch (t) {
     case 'slicer': body = htmlSlicer(v); break;
     case 'button': body = `<div class="vbtn">${v.icon !== 'none' && P[v.icon] ? `<svg viewBox="0 0 24 24" aria-hidden="true">${P[v.icon]}</svg>` : ''}${v.label ? `<span>${esc(v.label)}</span>` : ''}</div>`; break;
     case 'text': body = `<div class="vtext" style="font-size:${v.fontSize}px;font-weight:${v.bold ? 700 : 400};color:${v.textColor};justify-content:${{ left: 'flex-start', center: 'center', right: 'flex-end' }[v.align] || 'flex-start'};text-align:${v.align}">${esc(textStyle(v.text, v))}</div>`; break;
     case 'pagenav': body = htmlNav(v, S); break;
+    case 'bmnav': body = htmlBmNav(v, S); break;
     case 'image': body = v.src ? `<img class="vimg" src="${v.src}" alt="" style="object-fit:${v.fit}">` : '<div class="imgph">Image</div>'; break;
   }
-  return `<div class="face front ${np ? 'nopad' : ''}" style="${t === 'pagenav' ? 'background:transparent;border:0;box-shadow:none' : faceStyle(S, bg)}">${showT ? `<div class="vt" style="font-size:${S.titleSize}pt">${esc(title)}</div>` : ''}<div class="vb">${body}</div>${(v.notes || '').trim() && cur()?.notesMode !== 'side' ? '<span class="hasnote" aria-hidden="true"></span>' : ''}</div>`;
+  return `<div class="face front ${np ? 'nopad' : ''}" style="${t === 'pagenav' || t === 'bmnav' ? 'background:transparent;border:0;box-shadow:none' : faceStyle(S, bg)}">${showT ? `<div class="vt" style="font-size:${S.titleSize}pt">${esc(title)}</div>` : ''}<div class="vb">${body}</div>${(v.notes || '').trim() && cur()?.notesMode !== 'side' ? '<span class="hasnote" aria-hidden="true"></span>' : ''}</div>`;
 }
 /* Page navigator: one button per page, in page-tab order. bindText() gives a wireframe's copy its page names
    (_pages) and the active page's index (_cur); a template shows navN placeholders, Page 1 to Page N. */
@@ -513,6 +591,266 @@ function htmlNav(v, S) {
     return `<div class="vnb ${on ? 'on' : ''}" style="${faceStyle(S, on ? v.navSel || S.palette[1] || fill : fill)};color:${v.navText};font-size:${v.navSize}px;font-weight:${v.navBold || on ? 700 : 400}"><span>${esc(n)}</span></div>`;
   }).join('')}</div>`;
 }
+/* ---------- more native visuals and library components ----------
+   Each reads the page context (slicers, date range, cross-highlight) through vctx() and queries the engine, so its
+   numbers reconcile with every other visual of the same measure. */
+function vctx(v) {
+  const md = model(), f = slicerFilters(v.id), dr = dateRange(), hl = ui.hl; let fade = false;
+  if (hl) { const src = findV(hl.src); if (!src || src.hidden) ui.hl = null; else if (hl.src === v.id || v.dim === hl.dim) fade = true; else f[hl.dim] = [hl.i]; }
+  const range = dr || [D.N_MONTHS - 12, D.N_MONTHS - 1], cs = md.currency || '£';
+  const q = (measure, o = {}) => D.query(md, { measure, variant: o.variant || 'base', axis: o.axis ?? null, legend: o.legend || null, filters: o.filters || f, range: o.range || range });
+  const tot = (measure, variant, filters) => measOf(measure) ? q(measure, { variant, filters }).series[0].vals[0] : null;
+  const fmt = (x, id) => D.fmtValue(x, measOf(id), cs);
+  return { md, f, dr, range, q, tot, fmt, hlMode: fade ? 'fade' : null };
+}
+// Second measure: last year or budget of the main measure, or another measure ('' for none).
+function m2Val(c, v, mid, filters) { if (!v.m2) return null; if (v.m2 === 'ly' || v.m2 === 'bud') return c.tot(mid, v.m2, filters); return measOf(v.m2) ? c.tot(v.m2, 'base', filters) : null; }
+const m2Name = (v, mid) => v.m2 === 'ly' ? `${measOf(mid)?.name} last year` : v.m2 === 'bud' ? `${measOf(mid)?.name} budget` : measOf(v.m2)?.name || '';
+// The members of the visual's axis dimension, sorted by value (highest first) unless the sort is by name.
+function byDim(c, v, mid, opts = {}) {
+  const r = c.q(mid, { axis: v.dim, legend: opts.legend }); if (!r) return null;
+  const idx = r.keys.map((_, i) => i), tot = i => r.series.reduce((a, s) => a + (s.vals[i] || 0), 0);
+  if (!D.isTime(v.dim) && v.sort !== 'axis') idx.sort((a, b) => tot(b) - tot(a));
+  return { labels: idx.map(i => r.labels[i]), keys: idx.map(i => r.keys[i]), vals: idx.map(i => r.series[0].vals[i]), tot: idx.map(tot), series: r.series.map(s => ({ name: s.name, vals: idx.map(i => s.vals[i]) })) };
+}
+const GOOD = '#1AAB40', BAD = '#D64554';
+const pctTxt = (a, b) => b ? `${a >= b ? '+' : ''}${((a - b) / Math.abs(b) * 100).toFixed(1)}%` : '';
+function chgTxtOf(meas, a, b) { if (a == null || b == null) return ''; if (meas?.type === 'ratio' && meas.fmt === 'percent') { const c = (a - b) * 100; return `${c >= 0 ? '+' : ''}${c.toFixed(1)} pts`; } return pctTxt(a, b); }
+const keepV = (v, d) => { ui.vdata.set(v.id, d); return d; };
+// A target per member: last year, budget or another measure. The engine's budget is the same share of every member,
+// so it is spread a little per member (fixed by the model's seed) to give the comparison some winners and losers.
+function targetsBy(c, v, mid) {
+  if (!v.m2) return null;
+  const r = v.m2 === 'ly' || v.m2 === 'bud' ? c.q(mid, { axis: v.dim, variant: v.m2 }) : measOf(v.m2) ? c.q(v.m2, { axis: v.dim }) : null; if (!r) return null;
+  return new Map(r.keys.map((k, i) => [k, r.series[0].vals[i] * (v.m2 === 'bud' ? .9 + .25 * D.rng(D.hash(`${c.md.seed}/${v.dim}/${k}`))() : 1)]));
+}
+
+function svgGauge(v, S, W, H) {
+  const c = vctx(v), mid = mOf(v), val = c.tot(mid), tgt = m2Val(c, v, mid);
+  const max = niceMax(Math.max(val || 0, tgt || 0) * 1.3), cx = W / 2, r = Math.max(20, Math.min(W / 2 - 14, H - 34)), cy = Math.min(H - 22, r + 8 + (H - r - 30) / 2), rw = r * .3;
+  const P = (f, rad) => [(cx - Math.cos(f * Math.PI) * rad).toFixed(1), (cy - Math.sin(f * Math.PI) * rad).toFixed(1)];
+  const arc = (f0, f1, col) => { const [a, b] = P(f0, r), [c2, d] = P(f1, r), [e, g] = P(f1, r - rw), [h, k] = P(f0, r - rw); return `<path d="M${a} ${b}A${r} ${r} 0 0 1 ${c2} ${d}L${e} ${g}A${r - rw} ${r - rw} 0 0 0 ${h} ${k}Z" fill="${col}"/>`; };
+  const fv = clamp((val || 0) / max, 0, 1);
+  let o = arc(0, 1, '#E1DFDD') + arc(0, Math.max(fv, .001), S.color || S.palette[0]);
+  if (tgt != null) { const ft = clamp(tgt / max, 0, 1), [a, b] = P(ft, r + 3), [e, g] = P(ft, r - rw - 3); o += `<line x1="${a}" y1="${b}" x2="${e}" y2="${g}" stroke="#252423" stroke-width="2"/>`; }
+  o += `<text x="${cx}" y="${cy - 4}" text-anchor="middle" font-size="${Math.max(12, Math.round(r * .3))}" font-weight="600" fill="#252423">${c.fmt(val, mid)}</text>`;
+  if (S.axisLabels) o += `<text x="${cx - r + rw / 2}" y="${cy + 14}" text-anchor="middle">${c.fmt(0, mid)}</text><text x="${cx + r - rw / 2}" y="${cy + 14}" text-anchor="middle">${c.fmt(max, mid)}</text>`;
+  if (tgt != null) o += `<text x="${cx}" y="${Math.min(H - 3, cy + 16)}" text-anchor="middle">Target ${c.fmt(tgt, mid)}</text>`;
+  return svgWrap(W, H, o);
+}
+// KPI: the latest month of the measure against its target, over a trend of the months in range.
+function htmlKpi(v, S, W, H) {
+  const c = vctx(v), mid = mOf(v), r = c.q(mid, { axis: 'T:Month' }), vals = r.series[0].vals, n = vals.length, last = vals[n - 1];
+  const goal = v.m2 === 'ly' || v.m2 === 'bud' ? c.q(mid, { variant: v.m2, axis: 'T:Month' }).series[0].vals[n - 1] : measOf(v.m2) ? c.q(v.m2, { axis: 'T:Month' }).series[0].vals[n - 1] : null;
+  const good = goal == null || last >= goal, col = goal == null ? (S.color || '#252423') : good ? GOOD : BAD;
+  const mx = Math.max(...vals.map(x => x || 0)), mn = Math.min(...vals.map(x => x || 0)), sh = Math.max(20, H * .42);
+  const pts = vals.map((x, i) => [(n > 1 ? i / (n - 1) : .5) * W, H - 2 - ((x || 0) - mn) / ((mx - mn) || 1) * sh]);
+  const line = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' '), fs = Math.round(Math.min(H * .28, W * .15));
+  return `<div class="vkpi">${svgWrap(W, H, `<path d="${line} L${W} ${H} L0 ${H}Z" fill="${col}" opacity=".14"/><path d="${line}" fill="none" stroke="${col}" stroke-width="1.5" opacity=".6"/>`)}<div class="vkv" style="font-size:${fs}px;color:${col}">${c.fmt(last, mid)}</div>${goal != null ? `<div class="vkg">Target: ${c.fmt(goal, mid)} (${chgTxtOf(measOf(mid), last, goal)})</div>` : ''}<div class="vkg">${esc(measOf(mid)?.name || '')}, ${D.monthLabel(c.range[1])}</div></div>`;
+}
+function svgFunnel(v, S, W, H) {
+  const c = vctx(v), mid = mOf(v), d = byDim(c, v, mid); if (!d) return '';
+  const n = d.vals.length, first = d.vals[0] || 1, max = Math.max(...d.vals.map(x => x || 0)) || 1, lw = S.axisLabels ? Math.min(110, W * .28) : 0, pw = W - lw - 6, band = H / n, bh = Math.min(band * .8, 40), col = S.color || S.palette[0];
+  let o = '';
+  d.vals.forEach((x, i) => {
+    const w = Math.max(2, (x || 0) / max * pw), xx = lw + (pw - w) / 2, y = band * i + (band - bh) / 2;
+    o += `<rect data-i="${i}" x="${xx.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${bh.toFixed(1)}" fill="${col}" opacity="${op(v, d.keys[i], { hlMode: c.hlMode })}"/>`;
+    if (S.dataLabels && bh > 11) o += `<text x="${lw + pw / 2}" y="${y + bh / 2 + 3.5}" text-anchor="middle" fill="${w > 90 ? '#fff' : '#252423'}" pointer-events="none">${c.fmt(x, mid)}${i ? ` (${Math.round((x || 0) / first * 100)}%)` : ''}</text>`;
+    if (lw) o += `<text x="${lw - 6}" y="${y + bh / 2 + 3.5}" text-anchor="end">${esc(trunc(d.labels[i], Math.floor(lw / 6)))}</text>`;
+  });
+  keepV(v, { keys: d.keys, hlMode: c.hlMode, tip: i => [d.labels[i], [[measOf(mid).name, c.fmt(d.vals[i], mid)], ['% of first', Math.round((d.vals[i] || 0) / first * 100) + '%']]] });
+  return svgWrap(W, H, o);
+}
+// Squarified treemap layout of values into the box x, y, w, h.
+function squarify(vals, x, y, w, h) {
+  const tot = vals.reduce((a, b) => a + b, 0) || 1, items = vals.map((v, i) => ({ i, a: v / tot * w * h })).filter(t => t.a > 0), out = [];
+  let rx = x, ry = y, rw = w, rh = h;
+  const worst = (row, s) => { const sum = row.reduce((a, t) => a + t.a, 0), mx = Math.max(...row.map(t => t.a)), mn = Math.min(...row.map(t => t.a)); return Math.max(s * s * mx / (sum * sum), sum * sum / (s * s * mn)); };
+  while (items.length) {
+    const s = Math.min(rw, rh), row = [items.shift()];
+    while (items.length && worst([...row, items[0]], s) <= worst(row, s)) row.push(items.shift());
+    const sum = row.reduce((a, t) => a + t.a, 0);
+    if (rw >= rh) { const cw = sum / rh; let yy = ry; row.forEach(t => { const hh = t.a / cw; out.push({ i: t.i, x: rx, y: yy, w: cw, h: hh }); yy += hh; }); rx += cw; rw -= cw; }
+    else { const ch = sum / rw; let xx = rx; row.forEach(t => { const ww = t.a / ch; out.push({ i: t.i, x: xx, y: ry, w: ww, h: ch }); xx += ww; }); ry += ch; rh -= ch; }
+  }
+  return out;
+}
+function svgTreemap(v, S, W, H) {
+  const c = vctx(v), mid = mOf(v), lg = v.legend && v.legend !== v.dim ? v.legend : null, d = byDim(c, v, mid, { legend: lg }); if (!d) return '';
+  let o = '';
+  squarify(d.tot.map(x => Math.max(0, x || 0)), 0, 0, W, H).forEach(b => {
+    const col = S.palette[b.i % S.palette.length], opa = op(v, d.keys[b.i], { hlMode: c.hlMode });
+    if (lg) squarify(d.series.map(s => Math.max(0, s.vals[b.i] || 0)), b.x, b.y, b.w, b.h).forEach((s, k) => { o += `<rect x="${s.x.toFixed(1)}" y="${s.y.toFixed(1)}" width="${s.w.toFixed(1)}" height="${s.h.toFixed(1)}" fill="${col}" opacity="${(opa * Math.max(.35, 1 - k * .12)).toFixed(2)}" stroke="#fff" stroke-width=".5"/>`; });
+    o += `<rect data-i="${b.i}" x="${b.x.toFixed(1)}" y="${b.y.toFixed(1)}" width="${b.w.toFixed(1)}" height="${b.h.toFixed(1)}" fill="${lg ? 'transparent' : col}" opacity="${lg ? 1 : opa}" stroke="#fff" stroke-width="2"/>`;
+    if (b.w > 40 && b.h > 18) o += `<text x="${b.x + 5}" y="${b.y + 14}" fill="#fff" pointer-events="none">${esc(trunc(d.labels[b.i], Math.floor(b.w / 6)))}</text>${S.dataLabels && b.h > 32 ? `<text x="${b.x + 5}" y="${b.y + 27}" fill="#fff" pointer-events="none" font-weight="600">${c.fmt(d.tot[b.i], mid)}</text>` : ''}`;
+  });
+  keepV(v, { keys: d.keys, hlMode: c.hlMode, tip: i => [d.labels[i], [[measOf(mid).name, c.fmt(d.tot[i], mid)]]] });
+  return svgWrap(W, H, o);
+}
+// Waterfall: each member's change against last year, building from zero to the total change.
+function svgWaterfall(v, S, W, H) {
+  const c = vctx(v), mid = mOf(v), base = c.q(mid, { axis: v.dim }); if (!base) return '';
+  const ly = c.q(mid, { axis: v.dim, variant: 'ly' }), lyAt = new Map(ly.keys.map((k, i) => [k, ly.series[0].vals[i]]));
+  const ch = base.keys.map((k, i) => (base.series[0].vals[i] || 0) - (lyAt.get(k) || 0)), idx = ch.map((_, i) => i);
+  if (!D.isTime(v.dim) && v.sort !== 'axis') idx.sort((a, b) => ch[b] - ch[a]);
+  const steps = idx.map(i => ({ l: base.labels[i], k: base.keys[i], d: ch[i] })), total = ch.reduce((a, b) => a + b, 0);
+  let acc = 0, lo = 0, hi = 0; steps.forEach(s => { s.a = acc; acc += s.d; s.b = acc; lo = Math.min(lo, acc); hi = Math.max(hi, acc); });
+  const span = niceMax(Math.max(Math.abs(lo), Math.abs(hi)) * 1.1), min = lo < 0 ? -span : 0, max = hi > 0 ? span : 0;
+  const left = S.axisLabels ? 50 : 8, bottom = S.axisLabels ? 20 : 8, top = 14, pw = W - left - 8, ph = H - top - bottom, n = steps.length + 1, band = pw / n, Y = x => top + (max - x) / ((max - min) || 1) * ph;
+  let o = `<line x1="${left}" x2="${left + pw}" y1="${Y(0)}" y2="${Y(0)}" stroke="#C8C6C4"/>`;
+  if (S.axisLabels) [min, (min + max) / 2, max].forEach(t => o += `<text x="${left - 6}" y="${Y(t) + 3}" text-anchor="end">${c.fmt(t, mid)}</text>`);
+  const bar = (i, a, b, col, lab, di) => {
+    const x = left + band * i + band * .15, y = Y(Math.max(a, b)), h = Math.max(1, Math.abs(Y(a) - Y(b)));
+    o += `<rect ${di != null ? `data-i="${di}"` : ''} x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${(band * .7).toFixed(1)}" height="${h.toFixed(1)}" fill="${col}" opacity="${di != null ? op(v, steps[di].k, { hlMode: c.hlMode }) : 1}"/>`;
+    if (S.axisLabels) o += `<text x="${x + band * .35}" y="${H - 5}" text-anchor="middle">${esc(trunc(lab, Math.max(3, Math.floor(band / 6))))}</text>`;
+    if (S.dataLabels) o += `<text x="${x + band * .35}" y="${y - 3}" text-anchor="middle" fill="#252423">${c.fmt(b - a, mid)}</text>`;
+  };
+  steps.forEach((s, j) => bar(j, s.a, s.b, s.d >= 0 ? GOOD : BAD, s.l, j));
+  bar(steps.length, 0, total, S.color || S.palette[0], 'Total');
+  keepV(v, { keys: steps.map(s => s.k), hlMode: c.hlMode, tip: j => [steps[j].l, [['Change vs last year', c.fmt(steps[j].d, mid)]]] });
+  return svgWrap(W, H, o);
+}
+function svgScatter(v, S, W, H) {
+  const c = vctx(v), mx = mOf(v), my = measOf(v.m2) ? v.m2 : mx, ms = measOf(v.m3) ? v.m3 : '';
+  const X = c.q(mx, { axis: v.dim }), Yq = c.q(my, { axis: v.dim }), Z = ms ? c.q(ms, { axis: v.dim }) : null; if (!X || !Yq) return '';
+  const xs = X.series[0].vals.map(x => x || 0), ys = Yq.series[0].vals.map(x => x || 0), zs = Z ? Z.series[0].vals.map(x => Math.max(0, x || 0)) : null, n = xs.length;
+  const left = S.axisLabels ? 54 : 8, bottom = S.axisLabels ? 22 : 8, top = 12, right = 14, pw = W - left - right, ph = H - top - bottom;
+  const pad = (a, b) => { const d = (b - a) || Math.abs(b) || 1; return [a - d * .12, b + d * .12]; }, [x0, x1] = pad(Math.min(...xs), Math.max(...xs)), [y0, y1] = pad(Math.min(...ys), Math.max(...ys)), zmax = zs ? Math.max(...zs) || 1 : 1;
+  const PX = x => left + (x - x0) / (x1 - x0) * pw, PY = y => top + ph - (y - y0) / (y1 - y0) * ph;
+  let o = '';
+  for (let k = 0; k <= 4; k++) {
+    const y = top + ph * k / 4, x = left + pw * k / 4;
+    if (S.gridlines) o += `<line x1="${left}" x2="${left + pw}" y1="${y}" y2="${y}" stroke="#E1DFDD" stroke-dasharray="3 3"/>`;
+    if (S.axisLabels) o += `<text x="${left - 6}" y="${y + 3}" text-anchor="end">${c.fmt(y1 - (y1 - y0) * k / 4, my)}</text><text x="${x}" y="${H - 6}" text-anchor="middle">${c.fmt(x0 + (x1 - x0) * k / 4, mx)}</text>`;
+  }
+  o += `<line x1="${left}" x2="${left}" y1="${top}" y2="${top + ph}" stroke="#C8C6C4"/><line x1="${left}" x2="${left + pw}" y1="${top + ph}" y2="${top + ph}" stroke="#C8C6C4"/>`;
+  const col = S.color || S.palette[0];
+  for (let i = 0; i < n; i++) {
+    const r = zs ? 4 + Math.sqrt(zs[i] / zmax) * 14 : 5;
+    o += `<circle data-i="${i}" cx="${PX(xs[i]).toFixed(1)}" cy="${PY(ys[i]).toFixed(1)}" r="${r.toFixed(1)}" fill="${col}" fill-opacity=".65" stroke="${col}" opacity="${op(v, X.keys[i], { hlMode: c.hlMode })}"/>`;
+    if (S.dataLabels) o += `<text x="${(PX(xs[i]) + r + 2).toFixed(1)}" y="${(PY(ys[i]) + 3).toFixed(1)}">${esc(trunc(X.labels[i], 14))}</text>`;
+  }
+  keepV(v, { keys: X.keys, hlMode: c.hlMode, tip: i => [X.labels[i], [[measOf(mx).name, c.fmt(xs[i], mx)], [measOf(my).name, c.fmt(ys[i], my)], ...(zs ? [[measOf(ms).name, c.fmt(zs[i], ms)]] : [])]] });
+  return svgWrap(W, H, o);
+}
+// Decomposition tree: the total, then each Explain by level, opened on the largest member of the level before.
+function htmlDecomp(v, S) {
+  const c = vctx(v), mid = mOf(v), lv = mxLevels(v); if (!lv.length) return '';
+  const col = S.color || S.palette[0], node = (l, val, max, on) => `<div class="dnode ${on ? 'on' : ''}"><span>${esc(l)}</span><b>${c.fmt(val, mid)}</b><i style="width:${max ? clamp((val || 0) / max * 100, 2, 100) : 100}%;background:${col}"></i></div>`;
+  const cols = [`<div class="dcol"><div class="dhead">${esc(measOf(mid)?.name || '')}</div>${node('Total', c.tot(mid), 0, true)}</div>`];
+  let f = { ...c.f }, r = c.range;
+  lv.forEach(key => {
+    const res = c.q(mid, { axis: key, filters: f, range: r }), vals = res.series[0].vals, idx = res.keys.map((_, i) => i);
+    if (!D.isTime(key)) idx.sort((a, b) => (vals[b] || 0) - (vals[a] || 0));
+    const max = Math.max(...vals.map(x => x || 0)), top = idx[0];
+    cols.push(`<div class="dcol"><div class="dhead">${esc(dimKeyName(key))}</div>${idx.slice(0, 8).map(i => node(res.labels[i], vals[i], max, i === top)).join('')}${idx.length > 8 ? `<div class="dmore">${idx.length - 8} more</div>` : ''}</div>`);
+    [f, r] = narrow(key, res.keys[top], f, r);
+  });
+  return `<div class="fill vdecomp">${cols.join('')}</div>`;
+}
+// Bookmark navigator: one button per bookmark on the page; a click applies it.
+function htmlBmNav(v, S) {
+  const bms = ui.mode === 'wf' ? pg().bookmarks : [], names = bms.length ? bms.map(b => b.name) : ['Bookmark 1', 'Bookmark 2'], fill = S.color || S.palette[0];
+  return `<div class="vnav ${v.navDir === 'vertical' ? '' : 'row'}" style="gap:${v.navGap}px">${names.map((n, i) => { const on = bms.length && pg().activeBm === bms[i].id; return `<div class="vnb ${on ? 'on' : ''}" ${bms.length ? `data-bm="${bms[i].id}"` : ''} style="${faceStyle(S, on ? v.navSel || S.palette[1] || fill : fill)};color:${v.navText};font-size:${v.navSize}px;font-weight:${v.navBold || on ? 700 : 400}"><span>${esc(n)}</span></div>`; }).join('')}</div>`;
+}
+// Card (new) with several measures: a tile each, with a reference label against last year.
+function htmlTiles(v, S, W, H, ids) {
+  const c = vctx(v), cols = Math.min(ids.length, Math.max(1, Math.floor(W / 120))), rows = Math.ceil(ids.length / cols), fs = Math.round(Math.min(H / rows * .3, W / cols * .14));
+  return `<div class="vtl" style="grid-template-columns:repeat(${cols},1fr)">${ids.map(id => { const a = c.tot(id), b = c.tot(id, 'ly'), t = chgTxtOf(measOf(id), a, b); return `<div><div class="vcl">${esc(measOf(id).name)}</div><div class="vcv" style="font-size:${fs}px;color:${S.color || '#252423'}">${c.fmt(a, id)}</div>${t && H / rows > 70 ? `<div class="vcd" style="color:${a >= b ? GOOD : BAD}">${t} vs last year</div>` : ''}</div>`; }).join('')}</div>`;
+}
+function htmlMultiRow(v, S, W, H, ids) {
+  const c = vctx(v), fs = Math.round(clamp(H / ids.length * .3, 11, 24));
+  return `<div class="fill vmrc">${ids.map(id => `<div style="border-color:${S.color || S.palette[0]}"><b style="font-size:${fs}px">${c.fmt(c.tot(id), id)}</b><span>${esc(measOf(id).name)}</span></div>`).join('')}</div>`;
+}
+function htmlClassicCard(v, S, W, H) {
+  const c = vctx(v), mid = mOf(v), fs = Math.round(Math.min(H * .45, W * .18));
+  return `<div class="vcard"><div class="vcv" style="font-size:${fs}px;color:${S.color || '#252423'}">${c.fmt(c.tot(mid), mid)}</div><div class="vcl">${esc(measOf(mid)?.name || '')}</div></div>`;
+}
+
+/* Library components: a mock of each house pattern, drawn from the fake model so it reacts like the other visuals. */
+function compHTML(v, S, W, H) {
+  const c = vctx(v), md = c.md, mid = mOf(v), m = measOf(mid), col = S.color || S.palette[0], pal = S.palette, ttl = esc(tTitle(v));
+  const dimName_ = dimKeyName(v.dim) || 'Item', members = () => byDim(c, v, mid) || { labels: [], vals: [], keys: [] };
+  const spark = (vals, w, h, cl) => { const mx = Math.max(...vals.map(x => x || 0)), mn = Math.min(...vals.map(x => x || 0)), n = vals.length; return `<svg width="${w}" height="${h}" aria-hidden="true"><path d="${vals.map((x, i) => `${i ? 'L' : 'M'}${(i / Math.max(1, n - 1) * w).toFixed(1)} ${(h - 3 - ((x || 0) - mn) / ((mx - mn) || 1) * (h - 6)).toFixed(1)}`).join(' ')}" fill="none" stroke="${cl}" stroke-width="2"/></svg>`; };
+  const monthly = id => c.q(id, { axis: 'T:Month' }).series[0].vals, ids = md.measures.map(x => x.id);
+  switch (v.comp) {
+    case 'kpiBar': {
+      const a = c.tot(mid), t = m2Val(c, v, mid) ?? a * 1.1, top = Math.max(a, t) * 1.1 || 1, good = a >= t;
+      return `<div class="cp kpibar"><div class="cpt">${ttl}</div><div class="cpv">${c.fmt(a, mid)}<span class="pill">Target ${c.fmt(t, mid)}</span></div><div class="pbar"><b style="width:${clamp(a / top, 0, 1) * 100}%;background:linear-gradient(90deg,${pal[1] || col},${col})"></b><i style="left:${clamp(t / top, 0, 1) * 100}%"></i></div><span class="badge" style="background:${good ? GOOD : BAD}">${chgTxtOf(m, a, t)} vs target</span></div>`;
+    }
+    case 'appCard': {
+      const a = c.tot(mid), b = c.tot(mid, 'ly');
+      return `<div class="cp app"><div class="cprow"><span class="cpt">${ttl}</span><span class="chips"><b>3M</b><b class="on" style="background:${col};border-color:${col}">12M</b><b>YTD</b></span></div><div class="cpv">${c.fmt(a, mid)}</div><div class="cpd" style="color:${a >= b ? GOOD : BAD}">${chgTxtOf(m, a, b)} vs last year</div>${spark(monthly(mid), W, Math.max(30, H - 100), col)}</div>`;
+    }
+    case 'revenueTiles': {
+      const a = c.tot(mid), b = c.tot(mid, 'ly'), lgd = md.dims.find(x => x.id === v.legend), lg = lgd ? D.memberNames(lgd) : [], tiles = (v.ms.length ? v.ms : ids).filter(id => measOf(id)).slice(0, 6);
+      return `<div class="cp rev"><div class="cprow"><div><div class="cpt">${ttl}</div><div class="cpv">${c.fmt(a, mid)} <small style="color:${a >= b ? GOOD : BAD}">${chgTxtOf(m, a, b)}</small></div></div><span class="chips">${lg.slice(0, 4).map((l, i) => `<b><i style="background:${pal[i % pal.length]}"></i>${esc(l)}</b>`).join('')}</span></div>${spark(monthly(mid), W, Math.max(30, H * .34), col)}<div class="rtiles">${tiles.map((id, i) => `<div style="${i ? '' : `border-color:${col}`}"><span>${esc(measOf(id).name)}</span><b>${c.fmt(c.tot(id), id)}</b></div>`).join('')}</div></div>`;
+    }
+    case 'calHeat': {
+      const vals = monthly(mid), mx = Math.max(...vals.map(x => x || 0)) || 1, rnd = D.rng(D.hash(v.id + md.seed)), wk = vals.length * 5, cw = Math.max(3, Math.min((W - 4) / wk, (H - 40) / 7));
+      let o = '', x = 0;
+      vals.forEach((val, i) => { for (let d = 0; d < 30; d++) { const k = clamp((val || 0) / mx * (.55 + rnd() * .55), .06, 1); o += `<rect x="${((x + Math.floor(d / 7)) * cw).toFixed(1)}" y="${(14 + (d % 7) * cw).toFixed(1)}" width="${(cw - 1).toFixed(1)}" height="${(cw - 1).toFixed(1)}" rx="1.5" fill="${col}" opacity="${k.toFixed(2)}"/>`; } o += `<text x="${(x * cw).toFixed(1)}" y="10">${D.MONTHS[(c.range[0] + i) % 12]}</text>`; x += 5; });
+      return `<div class="cp"><div class="cpt">${ttl}</div>${svgWrap(W, Math.max(20, H - 22), o)}</div>`;
+    }
+    case 'segBars': {
+      const d = members(), tAt = targetsBy(c, v, mid);
+      return `<div class="cp"><div class="cpt">${ttl}</div><div class="segs">${d.labels.slice(0, 8).map((l, i) => { const t = tAt ? tAt.get(d.keys[i]) : (d.vals[i] || 0) * 1.1, p = clamp((d.vals[i] || 0) / (t || 1), 0, 1.5), on = Math.round(Math.min(p, 1) * 10); return `<div><span>${esc(l)}</span><span class="sg">${Array.from({ length: 10 }, (_, k) => `<i style="background:${k < on ? col : '#E1DFDD'}"></i>`).join('')}</span><b>${Math.round(p * 100)}%</b></div>`; }).join('')}</div></div>`;
+    }
+    case 'erd': {
+      const dims = md.dims, n = dims.length, bw = Math.min(150, W / 4), fx = W / 2 - bw / 2, fy = H / 2 - 50;
+      const box = (x, y, name, rows, hd) => `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw}" height="${22 + rows.length * 15}" rx="4" fill="#fff" stroke="#8A8886"/><rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw}" height="20" rx="4" fill="${hd}"/><text x="${(x + 6).toFixed(1)}" y="${(y + 14).toFixed(1)}" fill="#fff" font-weight="600">${esc(trunc(name, 20))}</text>${rows.map((r, i) => `<text x="${(x + 6).toFixed(1)}" y="${(y + 34 + i * 15).toFixed(1)}">${esc(trunc(r, 22))}</text>`).join('')}`;
+      const pos = dims.map((_, i) => { const a = i / Math.max(1, n) * Math.PI * 2 - Math.PI / 2; return [W / 2 + Math.cos(a) * (W / 2 - bw / 2 - 8) - bw / 2, H / 2 + Math.sin(a) * (H / 2 - 40) - 25]; });
+      let o = pos.map(([x, y]) => `<line x1="${(x + bw / 2).toFixed(1)}" y1="${(y + 20).toFixed(1)}" x2="${W / 2}" y2="${fy + 40}" stroke="${pal[1] || col}" stroke-width="1.5"/>`).join('');
+      dims.forEach((d, i) => o += box(pos[i][0], pos[i][1], d.name, [d.name + ' key', d.name + ' name'], pal[1] || col));
+      o += box(fx, fy, 'Fact', ['Date key', ...dims.slice(0, 3).map(d => d.name + ' key'), ...md.measures.slice(0, 2).map(x => x.name)], col);
+      return svgWrap(W, H, o);
+    }
+    case 'kpiSwitch': case 'viewSwitch': {
+      const d = members(), sw = v.comp === 'kpiSwitch', opts = sw ? (v.params.length ? v.params : ids).filter(id => measOf(id)).slice(0, 4).map(id => measOf(id).name) : ['Quarters', 'Last year', 'Budget'];
+      const ly = c.q(mid, { axis: v.dim, variant: 'ly' }), lyAt = new Map(ly.keys.map((k, i) => [k, ly.series[0].vals[i]]));
+      const heads = sw ? [m.name, 'Last year', 'Change'] : ['Q1', 'Q2', 'Q3', 'Q4'];
+      const rows = d.labels.slice(0, 8).map((l, i) => { const a = d.vals[i], b = lyAt.get(d.keys[i]); return [l, ...(sw ? [c.fmt(a, mid), c.fmt(b, mid), chgTxtOf(m, a, b)] : [.22, .24, .25, .29].map(f => c.fmt(m.type === 'ratio' ? a : a * f, mid)))]; });
+      return `<div class="cp"><div class="tiles2">${opts.map((o, i) => `<b style="${i ? '' : `background:${col};border-color:${col};color:#fff`}">${esc(o)}</b>`).join('')}</div><table class="vtab gl"><thead><tr><th>${esc(dimName_)}</th>${heads.map(h => `<th class="n">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((x, i) => `<td class="${i ? 'n' : ''}">${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+    }
+    case 'slideFilter':
+      return `<div class="cp slide"><div class="cprow"><span class="cpt">Filters</span><span class="x" aria-hidden="true">×</span></div>${md.dims.slice(0, 5).map(d => `<div class="dd"><span>${esc(d.name)}</span><div class="vdd">All<span aria-hidden="true">▾</span></div></div>`).join('')}<div class="cprow end"><b class="btn">Clear all</b><b class="btn" style="background:${col};border-color:${col};color:#fff">Apply</b></div></div>`;
+    case 'infoTip':
+      return `<div class="cp info"><span class="ii" style="background:${col}">i</span><div class="itip"><b>About this report</b><span>What it shows, where the data comes from, how the measures are worked out and when it refreshes.</span></div></div>`;
+    case 'toggleLegend': {
+      const lg = v.legend && v.legend !== v.dim ? v.legend : null, d = byDim(c, v, mid, { legend: lg }); if (!d) return '';
+      const fake = { ...v, type: 'column', mode: 'stacked', m2: '', ref: 'none' }, data = { meas: m, fmt: x => c.fmt(x, mid), labels: d.labels, keys: d.keys, series: d.series.map(s => ({ name: s.name || m.name, vals: s.vals })), s2: null, hlMode: null };
+      return `<div class="cp"><div class="toggles">${d.series.map((s, i) => `<span><i class="tg" style="background:${pal[i % pal.length]}"></i>${esc(s.name || m.name)}</span>`).join('')}</div>${svgCart(fake, { ...S, legend: false, color: null }, W, Math.max(40, H - 30), data)}</div>`;
+    }
+    case 'leftRail': {
+      const wf = ui.mode === 'wf', names = wf ? cur().pages.map(p => p.name) : ['Page 1', 'Page 2', 'Page 3'], at = wf ? cur().pages.indexOf(pg()) : 0;
+      return `<div class="cp rail2" style="background:${S.color || S.headerBg || '#1F3A5F'}"><div class="logo">Logo</div><div class="lr"><span>Last refreshed</span><b>${D.monthLabel(D.N_MONTHS - 1)}</b></div><div class="lr"><span>Time period</span><div class="vdd">Last 12 months<span aria-hidden="true">▾</span></div></div>${names.map((n, i) => `<div class="nb" style="${i === at ? `background:${pal[0]}` : ''}">${esc(n)}</div>`).join('')}</div>`;
+    }
+    case 'rowCounts': {
+      const d = members(), mx = Math.max(...d.vals.map(x => x || 0)) || 1;
+      return `<div class="cp"><div class="cpt">${esc(dimName_)}</div><ul class="rcl">${d.labels.map((l, i) => `<li style="${i ? '' : `border-color:${col}`}"><span>${esc(l)}</span><b style="${i ? '' : `color:${col}`}">${Math.round((d.vals[i] || 0) / mx * 4800).toLocaleString('en-GB')}</b></li>`).join('')}</ul></div>`;
+    }
+    case 'chipsTable': case 'statusTable': {
+      const d = members(), ly = c.q(mid, { axis: v.dim, variant: 'ly' }), lyAt = new Map(ly.keys.map((k, i) => [k, ly.series[0].vals[i]])), tot = d.vals.reduce((a, b) => a + (b || 0), 0) || 1, mx = Math.max(...d.vals.map(x => x || 0)) || 1, chips = v.comp === 'chipsTable', tAt = targetsBy(c, { ...v, m2: v.m2 || 'bud' }, mid);
+      const rows = d.labels.map((l, i) => {
+        const a = d.vals[i] || 0, b = lyAt.get(d.keys[i]) || 0, tg = tAt.get(d.keys[i]) || 0, up = a >= b, share = a / tot, st = (a - tg) / Math.abs(tg || 1);
+        const donut = `<svg width="16" height="16" viewBox="0 0 18 18" style="vertical-align:-3px"><circle cx="9" cy="9" r="6" fill="none" stroke="#E1DFDD" stroke-width="4"/><circle cx="9" cy="9" r="6" fill="none" stroke="${col}" stroke-width="4" stroke-dasharray="${(share * 37.7).toFixed(1)} 40" transform="rotate(-90 9 9)"/></svg>`;
+        const icon = st > 0 ? `<span style="color:${GOOD}">●</span>` : st > -.05 ? '<span style="color:#E8A317">▲</span>' : `<span style="color:${BAD}">◆</span>`;
+        return chips ? `<tr><td>${esc(l)}</td><td class="n" style="background:linear-gradient(to right,${col}44 ${a / mx * 100}%,transparent 0)">${c.fmt(a, mid)}</td><td class="n">${donut} ${Math.round(share * 100)}%</td><td><span class="chip" style="background:${up ? GOOD : BAD}22;color:${up ? GOOD : BAD}">${up ? 'Growing' : 'Falling'}</span></td></tr>`
+          : `<tr><td>${esc(l)}</td><td class="n">${c.fmt(a, mid)}</td><td class="n">${icon} ${chgTxtOf(m, a, tg)}</td><td class="n"><span style="color:${up ? GOOD : BAD}">${up ? '▲' : '▼'}</span> ${chgTxtOf(m, a, b)}</td></tr>`;
+      }).join('');
+      return `<div class="fill"><table class="vtab gl"><thead><tr><th>${esc(dimName_)}</th><th class="n">${esc(m.name)}</th><th class="n">${chips ? 'Share' : 'vs target'}</th><th${chips ? '' : ' class="n"'}>${chips ? 'Status' : 'vs last year'}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    }
+    case 'tornado': {
+      const d = members(), right = v.m2 === 'ly' || v.m2 === 'bud' ? c.q(mid, { axis: v.dim, variant: v.m2 }) : measOf(v.m2) ? c.q(v.m2, { axis: v.dim }) : null, rAt = right ? new Map(right.keys.map((k, i) => [k, right.series[0].vals[i]])) : new Map();
+      const rv = d.keys.map(k => rAt.get(k) || 0), mx = Math.max(...d.vals.map(x => x || 0), ...rv) || 1, lw = Math.min(100, W * .25), half = (W - lw) / 2 - 4, n = Math.min(d.labels.length, 12), bh = Math.min(22, (H - 24) / Math.max(1, n));
+      let o = `<text x="${lw + half / 2}" y="11" text-anchor="middle" font-weight="600">${esc(m.name)}</text><text x="${lw + half * 1.5 + 8}" y="11" text-anchor="middle" font-weight="600">${esc(m2Name(v, mid) || 'Comparison')}</text>`;
+      for (let i = 0; i < n; i++) { const y = 18 + i * bh, a = (d.vals[i] || 0) / mx * half, b = rv[i] / mx * half; o += `<text x="${lw - 6}" y="${(y + bh / 2 + 3).toFixed(1)}" text-anchor="end">${esc(trunc(d.labels[i], Math.floor(lw / 6)))}</text><rect x="${(lw + half - a).toFixed(1)}" y="${(y + 2).toFixed(1)}" width="${a.toFixed(1)}" height="${(bh - 4).toFixed(1)}" fill="${col}"/><rect x="${lw + half + 8}" y="${(y + 2).toFixed(1)}" width="${b.toFixed(1)}" height="${(bh - 4).toFixed(1)}" fill="${pal[2] || pal[1]}"/>`; }
+      return svgWrap(W, H, o);
+    }
+  }
+  return `<div class="imgph">${esc(entryOf(v)?.name || 'Component')}</div>`;
+}
+
 function layoutHTML(v, S0) { if (v.hidden) return ''; return `<div class="vis locked" style="left:${v.x}px;top:${v.y}px;width:${v.w}px;height:${v.h}px"><div class="flip">${frontHTML({ ...v, notes: '' }, eff(v, S0))}</div></div>`; }
 function visHTML(v, pin) {
   if (v.hidden && !ui.ghost) return '';
@@ -521,7 +859,7 @@ function visHTML(v, pin) {
   return `<div class="vis ${ui.sel === v.id || ui.multi.has(v.id) ? 'sel' : ''} ${ui.flipped.has(v.id) ? 'flipped' : ''} ${v.hidden ? 'ghosted' : ''} ${dd ? 'ddopen' : ''}" data-id="${v.id}" tabindex="0" aria-label="${esc(vName(v))}. Press Enter to edit" style="left:${v.x}px;top:${v.y}px;width:${v.w}px;height:${v.h}px">
  <div class="flip">${frontHTML(v, S)}<div class="face back" style="border-radius:${S.radius}px"><div class="nhead"><span>Notes: ${esc(vName(v))}</span><button data-act="flipback">Done</button></div><textarea data-notes="${v.id}" aria-label="Notes for ${esc(vName(v))}" placeholder="Type notes for this visual">${esc(v.notes)}</textarea></div></div>
  ${drill ? `<div class="vhdr"><button data-act="drillup" aria-label="Drill up" ${hi === 0 ? 'disabled' : ''}>${I.up}</button><button data-act="drilldown" aria-label="Drill down" ${hi === HIER.length - 1 ? 'disabled' : ''}>${I.down}</button></div>` : ''}
- ${HANDLES.map(h => `<span class="vrs" data-h="${h}" aria-hidden="true"></span>`).join('')}${pin ? `<span class="pin vpin">${pin}</span>` : ''}${ddl}</div>`;
+ ${pin ? `<span class="pin vpin">${pin}</span>` : ''}${ddl}</div>`;
 }
 function tipHTML(v, i) {
   const S = eff(v), d = ui.vdata.get(v.id);
@@ -532,6 +870,7 @@ function tipHTML(v, i) {
     if (d.s2) rows.push([d.s2.name, d.s2.fmt(d.s2.vals[i]), S.palette[K % S.palette.length]]);
     return `<b>${esc(d.labels[i])}</b>${rows.map(([nm, val, c]) => `<div><span><i style="background:${c}"></i>${esc(nm)}</span><span>${val}</span></div>`).join('')}`;
   }
+  if (d.tip) { const [t, rows] = d.tip(i); return `<b>${esc(t)}</b>${rows.map(([a, b]) => `<div><span>${esc(a)}</span><span>${esc(b)}</span></div>`).join('')}`; }
   if (v.type === 'donut') { const vals = d.series[0].vals, tot = vals.reduce((a, b) => a + (b || 0), 0) || 1; return `<b>${esc(d.labels[i])}</b><div><span>${esc(d.meas.name)}</span><span>${d.fmt(vals[i])}</span></div><div><span>Share</span><span>${Math.round((vals[i] || 0) / tot * 100)}%</span></div>`; }
   return '';
 }
@@ -573,7 +912,7 @@ function openWf(id, mode = 'wf') {
  <input type="text" class="wfname" data-wfname value="${esc(T_ ? o.client : o.name)}" aria-label="${T_ ? 'Client name' : 'Wireframe name'}">
  ${tn ? `<span class="meta client">${esc(tn)}</span>` : ''}<span class="saved" id="saved">Saved</span><span class="spacer"></span>
  <select id="zoom" aria-label="Zoom"><option value="fit">Fit</option><option value="1">100%</option><option value="0.75">75%</option><option value="0.5">50%</option></select>
- ${T_ ? '' : `<button data-act="sketch" id="skBtn" aria-pressed="false">${I.pencil}Sketch</button>`}<button data-act="theme">Theme JSON</button><button class="desk-only icon" data-act="panelmin" id="panelBtn"></button><button class="mobile-only icon" data-act="togglepanel" aria-label="Settings, layers, bookmarks and data">${I.menu}</button></header>
+ ${T_ ? '' : `<button data-act="sketch" id="skBtn" aria-pressed="false">${I.pencil}Sketch</button>`}<button data-act="spec">${I.spec}<span>Build spec</span></button><button data-act="theme">Theme JSON</button><button class="desk-only icon" data-act="panelmin" id="panelBtn"></button><button class="mobile-only icon" data-act="togglepanel" aria-label="Settings, layers, bookmarks and data">${I.menu}</button></header>
  <div class="ws ${ui.panelMin ? 'nopanel' : ''}">${libHTML()}
  <div class="mid"><main class="stage" id="stage"><div id="sktools"></div><div class="sizer" id="sizer"><div class="wrap" id="wrap"></div></div></main><div id="arrange"></div>${T_ ? '' : '<nav class="pagetabs" id="pagetabs" aria-label="Pages"></nav>'}</div>
  <aside class="panel" id="panel" aria-label="Settings"></aside></div>`;
@@ -586,10 +925,11 @@ function setPanelMin(on) {
   const b = $('#panelBtn'); if (b) { const l = on ? 'Show side panel' : 'Hide side panel'; b.innerHTML = I.sidepanel; b.setAttribute('aria-pressed', !on); b.setAttribute('aria-label', l); b.title = l; }
   fit();
 }
+const libKinds = () => VISUALS.filter(e => ui.mode !== 'tpl' || LAYOUT_TYPES.includes(e.ds));
 function libHTML() {
   const T_ = ui.mode === 'tpl', min = !!ui.libMin;
   return `<aside class="lib ${min ? 'min' : ''}" aria-label="Visuals"><div class="libhead"><h2>${T_ ? 'Layout elements' : 'Visuals'}</h2><button class="icon libtog" data-act="libmin" aria-expanded="${!min}" aria-label="${min ? 'Show labels' : 'Collapse to icons'}">${min ? I.fwd : I.back}</button></div>
- <div class="libitems">${Object.entries(TYPES).filter(([k]) => !T_ || LAYOUT_TYPES.includes(k)).map(([k, t]) => `<button class="libitem" data-type="${k}" data-act="add" title="${t.name}" aria-label="${t.name}">${I[k]}<span class="lbl">${t.name}</span></button>`).join('')}</div>
+ <div class="libitems">${GROUPS.map(([g, gn]) => { const es = libKinds().filter(e => e.group === g); return es.length ? `<h3 class="libgrp">${gn}</h3>${es.map(e => `<button class="libitem" data-type="${e.kind}" data-act="add" title="${esc(e.name)}" aria-label="${esc(e.name)}">${I[e.ds]}<span class="lbl">${esc(e.name)}</span></button>`).join('')}` : ''; }).join('')}</div>
  ${T_ ? '<p class="hint">Build the client’s page header, nav rail and logo here. Every wireframe using this template shows this layout, locked, behind its visuals.</p>' : `<div class="gestures" aria-label="Tips"><h3>Tips</h3><dl>
   <dt>Tap a type</dt><dd>Add</dd>
   <dt>Double-tap</dt><dd>Menu</dd>
@@ -651,15 +991,24 @@ function renderPage() {
  ${s.showHeader !== false ? `<div class="pghead" style="height:${s.headerH}px;background:${s.headerBg};color:${s.headerFg}">${s.logo ? `<img src="${s.logo}" alt="Client logo">` : '<span class="logoph">Logo</span>'}<span class="pgt">${esc(s.title)}</span><span class="pgr">Data as at [refresh date]</span></div>` : ''}
  ${tp && !o.hideLayout ? bindText(tp.visuals, o, p).map(v => layoutHTML(v, tp.settings)).join('') : ''}
  ${g.show ? `<div class="gridov" style="background-size:${g.size}px ${g.size}px"></div>` : ''}
- ${bindText(p.visuals, o, p).map(v => visHTML(v, pins[v.id])).join('')}<svg class="sketch" id="sketch" viewBox="0 0 ${pw()} ${ph()}" width="${pw()}" height="${ph()}" aria-hidden="true" ${o.showSketch === false ? 'style="display:none"' : ''}>${(p.sketch || []).map(strokeSVG).join('')}</svg></div>${side ? railHTML() : ''}`;
-  fit();
+ ${bindText(p.visuals, o, p).map(v => visHTML(v, pins[v.id])).join('')}<svg class="sketch" id="sketch" viewBox="0 0 ${pw()} ${ph()}" width="${pw()}" height="${ph()}" aria-hidden="true" ${o.showSketch === false ? 'style="display:none"' : ''}>${(p.sketch || []).map(strokeSVG).join('')}</svg><div class="selov" id="selov"></div></div>${side ? railHTML() : ''}`;
+  fit(); drawSel();
 }
+/* Selection: the outline and resize handles are drawn in one layer above every visual (and the sketch), so a selected
+   visual's handles are never under a neighbour that overlaps it. Each box follows the visual's own element, so a
+   page-name box placed after the report name is outlined where it is drawn. fit() sizes the handles against the zoom. */
+function drawSel() {
+  const ov = $('#selov'); if (!ov) return;
+  const ids = ui.multi.size ? [...ui.multi] : ui.sel ? [ui.sel] : [];
+  ov.innerHTML = ids.map(id => { const el = document.querySelector(`.vis[data-id="${id}"]`); if (!el || ui.flipped.has(id)) return ''; return `<div class="selbox ${ids.length > 1 ? 'multi' : ''}" data-for="${id}" style="left:${el.style.left};top:${el.style.top};width:${el.style.width};height:${el.style.height}">${ids.length > 1 ? '' : HANDLES.map(h => `<span class="vrs" data-h="${h}" aria-hidden="true"></span>`).join('')}</div>`; }).join('');
+}
+function syncSelBox(id) { const b = document.querySelector(`.selbox[data-for="${id}"]`), el = document.querySelector(`.vis[data-id="${id}"]`); if (b && el) ['left', 'top', 'width', 'height'].forEach(k => b.style[k] = el.style[k]); }
 function fit() {
   const st = $('#stage'), wr = $('#wrap'), sz = $('#sizer'); if (!st || !wr) return;
   const ww = pw() + (cur().notesMode === 'side' ? 320 : 0), s = ui.zoom === 'fit' ? Math.min(1, (st.clientWidth - 40) / ww) : +ui.zoom;
-  ui.scale = Math.max(.1, s); wr.style.transform = `scale(${ui.scale})`; sz.style.width = ww * ui.scale + 'px'; sz.style.height = ph() * ui.scale + 'px';
+  ui.scale = Math.max(.1, s); wr.style.transform = `scale(${ui.scale})`; wr.style.setProperty('--inv', (1 / ui.scale).toFixed(4)); sz.style.width = ww * ui.scale + 'px'; sz.style.height = ph() * ui.scale + 'px';
 }
-function setSel(id) { ui.sel = id; document.querySelectorAll('.vis[data-id]').forEach(el => el.classList.toggle('sel', el.dataset.id === id || ui.multi.has(el.dataset.id))); renderArrange(); }
+function setSel(id) { ui.sel = id; document.querySelectorAll('.vis[data-id]').forEach(el => el.classList.toggle('sel', el.dataset.id === id || ui.multi.has(el.dataset.id))); drawSel(); renderArrange(); }
 function toggleMulti(id) {
   if (!ui.multi.size && ui.sel && ui.sel !== id) ui.multi.add(ui.sel);
   if (ui.multi.has(id)) ui.multi.delete(id); else ui.multi.add(id);
@@ -743,7 +1092,7 @@ function dataBody() {
   const md = model();
   const fmtOpts = t => t === 'ratio' ? [['percent', 'Percentage'], ['currency', 'Currency'], ['decimal', 'Decimal'], ['number', 'Whole number']] : [['number', 'Whole number'], ['currency', 'Currency'], ['decimal', 'Decimal']];
   const magLabel = m => m.type === 'sum' ? 'Annual total' : m.fmt === 'percent' ? 'Typical value (%)' : 'Typical value';
-  const uses = id => cur().pages.flatMap(p => p.visuals).filter(v => (DATA_TYPES.includes(v.type) && v.mid === id) || v.m2 === id || (v.type === 'slicer' && v.sStyle === 'param' && v.params.includes(id))).length;
+  const uses = id => cur().pages.flatMap(p => p.visuals).filter(v => (DATA_TYPES.includes(v.type) && v.mid === id) || v.m2 === id || (v.type === 'slicer' && v.sStyle === 'param' && v.params.includes(id)) || (v.ms || []).includes(id) || v.m3 === id).length;
   return `<section><h3>Measures</h3><p class="hint" style="margin:0 0 6px">Trend, seasonality and stories live on the measure, so every visual tells the same story and totals reconcile.</p>
  ${md.measures.map(m => `<details class="mcard" data-mopen="${m.id}" ${ui.mOpen === m.id ? 'open' : ''}><summary><span>${esc(m.name)}</span><span class="meta">${m.type === 'ratio' ? 'Rate' : 'Total'}, ${{ up: 'upward', down: 'downward', steady: 'steady', volatile: 'volatile' }[m.trend]}</span></summary><div class="inner">
   <label class="field stack"><span>Name</span><input type="text" data-mf="name" data-id="${m.id}" value="${esc(m.name)}"></label>
@@ -769,6 +1118,48 @@ function dataBody() {
  <div class="files"><button data-act="exp" data-file="Fact.csv">${I.download}Fact</button><button data-act="exp" data-file="Date.csv">${I.download}Date</button>${md.dims.map(dm => `<button data-act="exp" data-file="${esc(dm.name)}.csv">${I.download}${esc(dm.name)}</button>`).join('')}</div>
  <p class="hint" style="margin-top:10px">DAX measures for the exported tables</p><textarea class="daxbox" readonly aria-label="DAX measures">${esc(D.daxMeasures(md))}</textarea></section>`;
 }
+/* ---------- wells and the build spec ----------
+   wellsOf(v) fills each Power BI role of the visual's registry entry with the names of the measures and fields it is
+   bound to. buildSpec() writes every page's visuals that way, with positions, for the build skill. */
+function wellsOf(v) {
+  const e = entryOf(v); if (!e) return [];
+  const md = model(), mid = mOf(v), m = measOf(mid)?.name || '', dn = k => k ? dimKeyName(k) : '', nm = id => measOf(id)?.name;
+  const par = v.paramId ? findV(v.paramId) : null, mainM = par ? `Field parameter: ${tTitle(par)}` : m;
+  const lv = () => { const l = mxLevels(v); if (v.type === 'slicer' && v.sStyle === 'tree') { const k2 = (v.sub || []).find(k => k !== v.dim && md?.dims.some(d => d.id === k)) || md?.dims.find(d => d.id !== v.dim)?.id; return [v.dim, k2].filter(Boolean).map(dn); } return l.map(dn); };
+  const S = {
+    mid: () => [mainM], 'mid+ms': () => [mainM, ...(v.ms || []).filter(id => id !== mid).map(nm).filter(Boolean)], ms: () => (v.ms || []).map(nm).filter(Boolean),
+    m2: () => v.m2 ? [m2Name(v, mid)] : [], m3: () => nm(v.m3) ? [nm(v.m3)] : [], dim: () => v.dim ? [dn(v.dim)] : [], 'dim+sub': lv,
+    legend: () => v.legend && v.legend !== v.dim ? [dn(v.legend)] : [], cols: () => mxCols(v) ? [dn(v.cols)] : [], time: () => ['Month'], date: () => ['Date'],
+    params: () => (v.params || []).map(nm).filter(Boolean), dims: () => (md?.dims || []).map(d => d.name),
+    'mid+m2same': () => [mainM, ...(v.m2 === 'ly' || v.m2 === 'bud' ? [m2Name(v, mid)] : [])], m2other: () => v.m2 && v.m2 !== 'ly' && v.m2 !== 'bud' && nm(v.m2) ? [nm(v.m2)] : [],
+    change: () => [`${m} change vs last year`], 'dim+mid+lychg': () => [dn(v.dim), mainM, `${m} last year`, `${m} change vs last year`],
+    'mid+lychgnocols': () => mxCols(v) ? [mainM] : [mainM, `${m} last year`, `${m} change vs last year`]
+  };
+  return e.wells.map(w => ({ role: w.role, label: w.label, fields: (S[w.src] || (() => []))().filter(Boolean), seen: w.seen }));
+}
+function wellsHTML(v) {
+  const e = entryOf(v), ws = wellsOf(v);
+  return `<section><h3>Power BI</h3><p class="hint" style="margin:0 0 6px">${e.pbi ? `Visual type <code>${e.pbi}</code>${e.mode ? `, mode ${e.mode}` : ''}` : `Library component <b>${esc(e.lib)}</b>, built from ${e.pbiTypes.map(t => `<code>${t}</code>`).join(', ')}${e.custom ? `. Needs the ${esc(e.custom)} custom visual` : ''}`}.</p>
+ ${ws.length ? `<dl class="wells">${ws.map(w => `<dt>${esc(w.label)} <code>${w.role}</code>${w.seen ? '' : ' <span class="custom" title="Role name not confirmed in the reference report">check</span>'}</dt><dd>${w.fields.length ? w.fields.map(esc).join(', ') : '<span class="meta">Empty</span>'}</dd>`).join('')}</dl>` : '<p class="hint">No data wells.</p>'}</section>`;
+}
+function buildSpec() {
+  const o = cur(), tpl = ui.mode === 'wf' ? tplOf(o) : null, keep = { pg: o.pageId };
+  const vis = (list, i) => { const e = entryOf(list); return { name: vName(list), kind: list.kind, visualType: e.pbi || null, ...(e.lib ? { component: e.lib, componentVisualTypes: e.pbiTypes, customVisual: e.custom || null } : {}), ...(e.mode ? { slicerMode: e.mode } : {}), position: { x: list.x, y: list.y, width: list.w, height: list.h, z: i }, title: tTitle(list) || null, hidden: !!list.hidden, wells: wellsOf(list).filter(w => w.fields.length).map(w => ({ role: w.role, label: w.label, fields: w.fields, ...(w.seen ? {} : { checkRole: true }) })), ...(list.notes?.trim() ? { notes: list.notes.trim() } : {}) }; };
+  const pages = (o.pages || [o]).map(p => { if (o.pages) o.pageId = p.id; const vs = bindText(p.visuals, o, o.pages ? p : null); return { name: p.name || 'Page 1', visuals: vs.map(vis), bookmarks: (p.bookmarks || []).map(b => ({ name: b.name, shown: p.visuals.filter(x => b.affects.includes(x.id) && !b.hidden.includes(x.id)).map(vName), hidden: p.visuals.filter(x => b.hidden.includes(x.id)).map(vName) })) }; });
+  if (o.pages) o.pageId = keep.pg;
+  const md = o.model;
+  return JSON.stringify({ datasketch: 'build-spec', version: 1, app: APP_VERSION, report: ui.mode === 'tpl' ? o.client : o.name, template: tpl?.client || null, canvas: { width: pw(), height: ph() },
+    layout: tpl && !o.hideLayout ? tpl.visuals.map((x, i) => ({ kind: entryOf(x).kind, visualType: entryOf(x).pbi, text: x.type === 'text' ? (x.bind ? `[${x.bind} name]` : x.text) : undefined, position: { x: x.x, y: x.y, width: x.w, height: x.h, z: i } })) : [],
+    model: md ? { measures: md.measures.map(x => ({ name: x.name, type: x.type === 'ratio' ? 'rate' : 'total', format: x.fmt })), fields: [{ table: 'Date', columns: ['Date', 'Year', 'Quarter', 'Month'] }, ...md.dims.map(d => ({ table: d.name, members: D.memberNames(d) }))] } : null,
+    pages }, null, 2);
+}
+function specDialog() {
+  const dlg = $('#dlg'), o = cur();
+  dlg.innerHTML = `<div class="dh"><h2 id="dlgTitle">Build spec</h2><button class="icon" data-act="closedlg" aria-label="Close">${I.x}</button></div>
+ <div class="db"><p class="hint" style="margin:0 0 10px">Every page’s visuals with their Power BI visual type, position, title, notes and the measures and fields in each well, for building the report. Roles marked checkRole were not confirmed in the reference report.</p><textarea id="themeTxt" readonly aria-label="Build spec JSON">${esc(buildSpec())}</textarea></div>
+ <div class="df"><button data-act="closedlg">Close</button><button data-act="dlspec">${I.download}Download</button><button class="primary" data-act="copyjson">Copy</button></div>`;
+  if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+}
 function customCount(v) { return Object.keys(v.ov).length + (v.titleAuto ? 0 : 1); }
 function sheetBody(v) {
   const t = v.type, s = cur().settings, o = v.ov, multi = MULTI.includes(t), md = model(), cus = '<span class="custom">Custom</span>';
@@ -776,21 +1167,32 @@ function sheetBody(v) {
   const params = md ? pg().visuals.filter(x => x.type === 'slicer' && x.sStyle === 'param' && x.id !== v.id) : [];
   const dimOpts = (allowTime, exclude) => [...(allowTime ? [['T:Year', 'Year'], ['T:Quarter', 'Quarter'], ['T:Month', 'Month']] : []), ...md.dims.filter(d => d.id !== exclude).map(d => [d.id, d.name]), ['__newdim', 'New dimension…']];
   const measOpts = () => [...md.measures.map(m => [m.id, m.name]), ['__newm', 'New measure…']];
-  const hasDim = ['column', 'bar', 'line', 'area', 'donut', 'table', 'matrix'].includes(t) || (t === 'slicer' && ['list', 'tiles', 'dropdown'].includes(v.sStyle));
+  const ent = entryOf(v), srcs = ent.wells.map(w => w.src).join(' '), comp = t === 'comp';
+  const hasDim = ['column', 'bar', 'line', 'area', 'donut', 'table', 'matrix', 'funnel', 'treemap', 'waterfall', 'scatter', 'decomp'].includes(t) || (comp && /\bdim/.test(srcs)) || (t === 'slicer' && ['list', 'tiles', 'dropdown', 'tree', 'text'].includes(v.sStyle));
+  const variants = VISUALS.filter(e => e.ds === t && (ui.mode !== 'tpl' || LAYOUT_TYPES.includes(e.ds)));
   const n = customCount(v);
-  let h = '<section>';
-  if (t === 'button') h += `<h3>Button</h3>${F.text('v', 'label', 'Button text', v.label)}${F.sel('v', 'icon', 'Icon', [['none', 'None'], ['filter', 'Filter'], ['close', 'Close'], ['arrow', 'Arrow'], ['info', 'Info'], ['home', 'Home'], ['chart', 'Chart'], ['settings', 'Settings']], v.icon)}${ui.mode === 'tpl' ? '<p class="hint">Layout buttons are for show. Link bookmarks to buttons in a wireframe.</p>' : F.sel('v', 'target', 'On click', [['', 'Do nothing'], ...pg().bookmarks.map(b => [b.id, 'Bookmark: ' + b.name])], v.action === 'bookmark' ? v.bmId : '') + (pg().bookmarks.length ? '' : '<p class="hint">Add bookmarks in the Bookmarks tab, then choose one here.</p>')}`;
+  let h = variants.length > 1 ? `<section>${F.sel('kind', 'kind', 'Visual', variants.map(e => [e.kind, e.name]), v.kind)}</section>` : '';
+  if (ui.mode === 'wf' || LAYOUT_TYPES.includes(t)) h += wellsHTML(v);
+  h += '<section>';
+  if (t === 'bmnav') h += `<h3>Bookmark navigator</h3><p class="hint">One button per bookmark on this page, in the order of the Bookmarks tab. A click applies the bookmark.</p>${F.sel('v', 'navDir', 'Direction', [['horizontal', 'Horizontal'], ['vertical', 'Vertical']], v.navDir === 'vertical' ? 'vertical' : 'horizontal')}${F.num('v', 'navGap', 'Gap (px)', v.navGap, 0, 60)}${F.num('v', 'navSize', 'Text size (px)', v.navSize, 8, 40)}${F.sw('v', 'navBold', 'Bold', v.navBold)}${F.color('v', 'navText', 'Text colour', v.navText)}${F.color('v', 'navSel', 'Selected fill', v.navSel || s.palette[1] || s.palette[0])}`;
+  else if (t === 'button') h += `<h3>Button</h3>${F.text('v', 'label', 'Button text', v.label)}${F.sel('v', 'icon', 'Icon', [['none', 'None'], ['filter', 'Filter'], ['close', 'Close'], ['arrow', 'Arrow'], ['info', 'Info'], ['home', 'Home'], ['chart', 'Chart'], ['settings', 'Settings']], v.icon)}${ui.mode === 'tpl' ? '<p class="hint">Layout buttons are for show. Link bookmarks to buttons in a wireframe.</p>' : F.sel('v', 'target', 'On click', [['', 'Do nothing'], ...pg().bookmarks.map(b => [b.id, 'Bookmark: ' + b.name])], v.action === 'bookmark' ? v.bmId : '') + (pg().bookmarks.length ? '' : '<p class="hint">Add bookmarks in the Bookmarks tab, then choose one here.</p>')}`;
   else if (t === 'pagenav') h += `<h3>Page navigator</h3><p class="hint">One button per page, in the order of the page tabs${ui.mode === 'tpl' ? '. In the template it shows placeholders; each wireframe shows its own pages' : ''}.</p>${ui.mode === 'tpl' ? F.num('v', 'navN', 'Placeholder pages', v.navN, 1, 20) : ''}${F.sel('v', 'navDir', 'Direction', [['vertical', 'Vertical'], ['horizontal', 'Horizontal']], v.navDir)}${F.num('v', 'navGap', 'Gap (px)', v.navGap, 0, 60)}${F.num('v', 'navSize', 'Text size (px)', v.navSize, 8, 40)}${F.sw('v', 'navBold', 'Bold', v.navBold)}${F.color('v', 'navText', 'Text colour', v.navText)}${F.sw('v', 'navHi', 'Highlight the current page', v.navHi)}${v.navHi ? F.color('v', 'navSel', 'Current page fill', v.navSel || s.palette[1] || s.palette[0]) : ''}`;
   else if (t === 'text') h += `<h3>Text</h3>${F.sel('v', 'bind', 'Shows', [['', 'Its own text'], ['report', 'Report name'], ['page', 'Page name']], v.bind)}${!v.bind ? F.text('v', 'text', 'Text', v.text) : ui.mode === 'tpl' ? F.text('v', 'text', 'Sample text', v.text) : ''}${v.bind === 'report' ? F.text('v', 'sep', 'Separator after the name', v.sep, 'None') : ''}${v.bind === 'page' ? F.sw('v', 'follow', 'Start after the report name', v.follow) : ''}${F.sw('v', 'upper', 'Upper case', v.upper)}${F.sw('v', 'wide', 'Wide spacing', v.wide)}${v.wide ? '<p class="hint">A space between letters and an em space between words and around the separator.</p>' : ''}${v.bind ? `<p class="hint">${v.bind === 'report' ? 'Shows the wireframe’s name, then the separator.' : 'Shows the name of the page.'}${v.bind === 'page' && v.follow ? ' Sits one space after the report name’s separator and moves with the name’s length.' : ''}${ui.mode === 'tpl' ? ' The sample text shows here in the template.' : ''}</p>` : ''}${F.num('v', 'fontSize', 'Size (px)', v.fontSize, 8, 72)}${F.sw('v', 'bold', 'Bold', v.bold)}${F.sel('v', 'align', 'Align', [['left', 'Left'], ['center', 'Centre'], ['right', 'Right']], v.align)}${F.color('v', 'textColor', 'Text colour', v.textColor)}`;
   else if (t === 'image') h += `<h3>Image</h3><div class="field"><span>Image file</span><div class="inline"><label class="filebtn">Upload<input type="file" accept="image/*" data-vimg></label>${v.src ? '<button data-act="imgclear">Remove</button>' : ''}</div></div>${F.sel('v', 'fit', 'Fit', [['contain', 'Fit inside'], ['cover', 'Fill and crop']], v.fit)}<p class="hint">Use this for client logos in page layouts.</p>`;
   else {
     h += `<h3>Fields</h3><label class="field stack"><span>Title${v.titleAuto ? '' : cus}</span><input type="text" data-v="title" value="${esc(v.titleAuto ? '' : v.title)}" placeholder="${esc(autoTitle(v) || 'No title')}"></label>`;
     if (md && DATA_TYPES.includes(t)) {
-      h += F.sel('v', 'mid', 'Measure', measOpts(), v.mid);
+      h += F.sel('v', 'mid', t === 'scatter' ? 'X-axis measure' : t === 'kpi' ? 'Value' : 'Measure', measOpts(), v.mid);
       if (params.length) h += F.sel('v', 'paramId', 'Measure comes from', [['', 'The measure above'], ...params.map(p => [p.id, 'Field parameter: ' + tTitle(p)])], v.paramId);
     }
     if (md && hasDim && t !== 'card') {
-      h += F.sel('v', 'dim', t === 'slicer' ? 'Field' : t === 'matrix' ? 'Rows' : 'Axis', dimOpts(t !== 'slicer'), v.dim);
+      h += F.sel('v', 'dim', t === 'slicer' ? 'Field' : t === 'matrix' ? 'Rows' : t === 'decomp' ? 'Explain by' : t === 'scatter' ? 'Values (a point each)' : ['axis', 'column', 'bar', 'line', 'area'].includes(t) ? 'Axis' : 'Category', dimOpts(t !== 'slicer'), v.dim);
+      if (t === 'slicer' && v.sStyle === 'tree') { const k2 = (v.sub || [])[0] || ''; h += F.sel('mxsub', 0, 'Second level', md.dims.filter(d => d.id !== v.dim).map(d => [d.id, d.name]), k2 || md.dims.find(d => d.id !== v.dim)?.id || ''); }
+      if (t === 'decomp') {
+        const used = mxLevels(v), fields = dimOpts(true).filter(([a]) => a !== '__newdim');
+        (v.sub || []).forEach((k, i) => h += F.sel('mxsub', i, `Explain by, level ${i + 2}`, [['', 'Remove this level'], ...fields.filter(([a]) => a === k || !used.includes(a))], k));
+        if (used.length < MX_LEVELS && fields.some(([a]) => !used.includes(a))) h += `<button data-act="mxadd" style="margin:2px 0 8px">${I.plus}Add level</button>`;
+      }
       if (t === 'matrix') {
         const used = mxLevels(v), fields = dimOpts(true).filter(([a]) => a !== '__newdim');
         (v.sub || []).forEach((k, i) => h += F.sel('mxsub', i, `Rows, level ${i + 2}`, [['', 'Remove this level'], ...fields.filter(([a]) => a === k || !used.includes(a))], k));
@@ -807,11 +1209,16 @@ function sheetBody(v) {
       h += F.sel('v', 'legend', 'Legend', [['', 'None'], ...md.dims.filter(d => d.id !== v.dim).map(d => [d.id, d.name])], v.legend);
       if ((t === 'column' || t === 'bar') && v.legend) h += segH('mode', v.mode, [['clustered', 'Clustered'], ['stacked', 'Stacked'], ['pct', '100%']], 'Series layout');
     }
+    if (md && (['kpi', 'gauge'].includes(t) || (comp && /\bm2/.test(srcs)))) h += F.sel('v', 'm2', t === 'kpi' || t === 'gauge' || ['kpiBar', 'segBars', 'statusTable'].includes(v.comp) ? 'Target' : 'Compare with', [['', 'None'], ['ly', 'Last year'], ['bud', 'Budget'], ...md.measures.filter(m => m.id !== mOf(v)).map(m => [m.id, m.name])], v.m2);
+    if (md && t === 'scatter') h += F.sel('v', 'm2', 'Y-axis measure', md.measures.map(m => [m.id, m.name]), v.m2) + F.sel('v', 'm3', 'Size', [['', 'None'], ...md.measures.map(m => [m.id, m.name])], v.m3);
+    if (md && (t === 'treemap' || (comp && /legend/.test(srcs)))) h += F.sel('v', 'legend', t === 'treemap' ? 'Details' : 'Legend', [['', 'None'], ...md.dims.filter(d => d.id !== v.dim).map(d => [d.id, d.name])], v.legend);
+    if (md && (/\bms\b|mid\+ms/.test(srcs))) h += `<p class="hint" style="margin-top:8px">${v.kind === 'cardVisual' ? 'More measures (a tile each)' : 'More measures'}</p>${md.measures.filter(m => m.id !== mOf(v)).map(m => `<label class="chk"><input type="checkbox" data-ms="${m.id}" ${(v.ms || []).includes(m.id) ? 'checked' : ''}>${esc(m.name)}</label>`).join('')}`;
     if (md && DATA_TYPES.includes(t)) h += `<button data-act="gomeasure" style="margin-top:8px">Edit trend and seasonality for ${esc(measOf(mOf(v))?.name || 'measure')}</button>`;
   }
   h += '</section>';
   if (t === 'slicer') {
-    h += `<section><h3>Slicer</h3>${F.sel('v', 'sStyle', 'Style', [['list', 'List'], ['dropdown', 'Dropdown'], ['tiles', 'Tiles'], ['date', 'Date range'], ['param', 'Field parameter']], v.sStyle)}`;
+    h += `<section><h3>Slicer</h3>${F.sel('v', 'sStyle', 'Style', [['list', 'List'], ['dropdown', 'Dropdown'], ['tiles', 'Buttons'], ['tree', 'List with levels'], ['text', 'Text search'], ['date', 'Date range'], ['relative', 'Relative date'], ['param', 'Field parameter']], v.sStyle)}`;
+    if (v.sStyle === 'relative') h += F.num('v', 'periods', 'Last n months', clamp(v.periods || 12, 1, D.N_MONTHS), 1, D.N_MONTHS) + '<p class="hint">Filters every visual on the page to the last months of the data.</p>';
     if (v.sStyle === 'date') { const mo = Array.from({ length: D.N_MONTHS }, (_, m) => [m, D.monthLabel(m)]); h += F.sel('v', 'from', 'From', mo, v.from) + F.sel('v', 'to', 'To', mo, v.to) + F.sw('v', 'slider', 'Show slider', v.slider) + '<p class="hint">The date range filters every visual on the page.</p>'; }
     if (v.sStyle === 'param') h += `<p class="hint" style="margin-top:8px">Measures offered</p>${md.measures.map(m => `<label class="chk"><input type="checkbox" data-pm="${m.id}" ${v.params.includes(m.id) ? 'checked' : ''}>${esc(m.name)}</label>`).join('')}<p class="hint">Link charts to this slicer with “Measure comes from” in their edit sheet.</p>`;
     h += '</section>';
@@ -819,12 +1226,14 @@ function sheetBody(v) {
   if (multi) h += `<section><h3>Analytics</h3>${F.sel('v', 'ref', 'Reference line', [['none', 'None'], ['average', 'Average'], ['target', 'Target']], v.ref)}${HIER.includes(v.dim) ? F.sw('v', 'drill', 'Drill buttons (Year › Quarter › Month)', v.drill) : ''}</section>`;
   if (t === 'table') h += `<section><h3>Conditional formatting</h3>${F.sel('v', 'cf', 'Format', [['none', 'None'], ['bars', 'Data bars'], ['icons', 'Change icons']], v.cf)}</section>`;
   h += `<section><h3>Styling</h3>`;
-  if (multi || t === 'donut') { h += tri('dataLabels', 'Data labels'); if (multi) h += tri('axisLabels', 'Axis labels'); h += tri('legend', 'Legend'); }
-  if (multi || t === 'table' || t === 'matrix') h += tri('gridlines', 'Gridlines');
-  if (multi || t === 'donut') h += tri('tooltips', 'Tooltips');
+  const charts = ['funnel', 'treemap', 'waterfall', 'scatter'];
+  if (multi || t === 'donut' || charts.includes(t)) { h += tri('dataLabels', 'Data labels'); if (multi || ['waterfall', 'scatter', 'funnel', 'gauge'].includes(t)) h += tri('axisLabels', 'Axis labels'); if (multi || t === 'donut') h += tri('legend', 'Legend'); }
+  if (t === 'gauge') h += tri('axisLabels', 'Axis labels');
+  if (multi || t === 'table' || t === 'matrix' || t === 'scatter') h += tri('gridlines', 'Gridlines');
+  if (multi || t === 'donut' || charts.includes(t)) h += tri('tooltips', 'Tooltips');
   h += tri('border', 'Border') + tri('shadow', 'Shadow') + `<label class="field"><span>Corner radius${o.radius !== undefined ? cus : ''}</span><input type="number" min="0" max="40" data-ovr value="${o.radius ?? ''}" placeholder="${s.radius}" style="width:80px"></label>`;
-  if (['column', 'bar', 'line', 'area', 'card', 'button', 'pagenav', 'shape', 'text', 'image'].includes(t)) h += `<div class="field"><label class="sw" style="margin:0"><input type="checkbox" role="switch" data-ovcon ${o.color ? 'checked' : ''}><span class="track"></span><span>${['button', 'pagenav', 'shape'].includes(t) ? 'Custom fill' : ['text', 'image'].includes(t) ? 'Background' : 'Custom colour'}</span></label><input type="color" data-ovc value="${o.color || (['shape', 'text', 'image'].includes(t) ? s.visualBg : s.palette[0])}" ${o.color ? '' : 'disabled'} aria-label="Colour"></div>`;
-  const pos = (k, label) => `<label class="field"><span>${label}</span><input type="number" data-pos="${k}" value="${v[k]}" min="${k === 'w' || k === 'h' ? 15 : 0}" max="4000" style="width:80px" ${k === 'x' && v.bind === 'page' && v.follow ? 'disabled' : ''}></label>`;
+  if (['column', 'bar', 'line', 'area', 'card', 'button', 'pagenav', 'bmnav', 'shape', 'text', 'image', 'gauge', 'funnel', 'waterfall', 'scatter', 'decomp', 'comp'].includes(t)) h += `<div class="field"><label class="sw" style="margin:0"><input type="checkbox" role="switch" data-ovcon ${o.color ? 'checked' : ''}><span class="track"></span><span>${['button', 'pagenav', 'bmnav', 'shape'].includes(t) ? 'Custom fill' : ['text', 'image'].includes(t) ? 'Background' : 'Custom colour'}</span></label><input type="color" data-ovc value="${o.color || (['shape', 'text', 'image'].includes(t) ? s.visualBg : s.palette[0])}" ${o.color ? '' : 'disabled'} aria-label="Colour"></div>`;
+  const pos = (k, label) => `<label class="field"><span>${label}</span><input type="number" data-pos="${k}" data-vid="${v.id}" value="${v[k]}" min="${k === 'w' || k === 'h' ? 15 : 0}" max="4000" style="width:80px" ${k === 'x' && v.bind === 'page' && v.follow ? 'disabled' : ''}></label>`;
   h += `</section><section><h3>Position and size (px)</h3>${pos('x', 'X')}${pos('y', 'Y')}${pos('w', 'Width')}${pos('h', 'Height')}${v.bind === 'page' && v.follow ? '<p class="hint">X follows the report name.</p>' : ''}</section><section><h3>Arrange</h3><div class="acts"><button data-act="zfront">To front</button><button data-act="zfwd">Forward</button><button data-act="zbwd">Backward</button><button data-act="zback">To back</button></div>${F.sw('v', 'hidden', 'Hidden', v.hidden)}</section>
  <section class="acts">${ui.mode === 'tpl' ? '' : '<button data-act="flipnote">Flip to notes</button>'}<button data-act="dup">Duplicate</button><button class="danger" data-act="del">Delete</button></section>
  <section><button class="wide" data-act="reset" ${n ? '' : 'disabled'}>Reset styling to canvas defaults${n ? ` (${n} custom)` : ''}</button><p class="hint">Clears this visual’s custom styling and title. Fields, notes and position are kept.</p></section>`;
@@ -834,7 +1243,7 @@ function renderPanel(focusSel) {
   const p = $('#panel'); if (!p) return;
   const v = ui.panel === 'visual' ? findV(ui.sel) : null; if (!v) ui.panel = 'tab';
   const closeM = `<button class="icon mobile-only" data-act="togglepanel" aria-label="Close panel">${I.x}</button>`;
-  if (v) p.innerHTML = `<div class="ph line"><div><h2>Edit visual</h2><p class="hint" style="margin:2px 0 0">${TYPES[v.type].name}${v.hidden ? ', hidden' : ''}</p></div><button class="icon" data-act="closesheet" aria-label="Close edit sheet">${I.x}</button></div><div class="pscroll">${sheetBody(v)}</div>`;
+  if (v) p.innerHTML = `<div class="ph line"><div><h2>Edit visual</h2><p class="hint" style="margin:2px 0 0">${esc(kName(v))}${entryOf(v)?.pbi ? ` <code>${entryOf(v).pbi}</code>` : ''}${v.hidden ? ', hidden' : ''}</p></div><button class="icon" data-act="closesheet" aria-label="Close edit sheet">${I.x}</button></div><div class="pscroll">${sheetBody(v)}</div>`;
   else {
     const tabs = ui.mode === 'tpl' ? [['settings', 'Canvas'], ['layers', 'Layers']] : [['settings', 'Canvas'], ['layers', 'Layers'], ['bookmarks', 'Bookmarks'], ['data', 'Data']];
     if (!tabs.some(([k]) => k === ui.tab)) ui.tab = 'settings';
@@ -857,9 +1266,9 @@ function freeSpot(w, h) {
   for (let y = top; y + h <= ph(); y += g) for (let x = g; x + w <= pw(); x += g) { if (!obs.some(v => x < v.x + v.w + g && x + w + g > v.x && y < v.y + v.h + g && y + h + g > v.y)) return { x, y }; }
   return { x: g, y: top };
 }
-function addVisual(type, x, y) {
-  const T = TYPES[type], p = x == null ? freeSpot(T.w, T.h) : { x: snapV(x), y: snapV(y) };
-  const v = mkV(type, clamp(p.x, 0, pw() - T.w), clamp(p.y, 0, ph() - T.h), T.w, T.h, {}, model());
+function addVisual(kind, x, y) {
+  const e = BY_KIND[kind], [w, h] = kSize(e), p = x == null ? freeSpot(w, h) : { x: snapV(x), y: snapV(y) };
+  const v = applyKind(mkV(e.ds, clamp(p.x, 0, pw() - w), clamp(p.y, 0, ph() - h), w, h, {}, model()), kind, model()), type = e.ds;
   if (type === 'matrix') { const top = computeMatrix(v)?.rows[0]; v.open = top?.kids ? [top.path] : []; } // the first row shown, opened
   pg().visuals.push(v); renderPage(); openSheet(v.id); save();
 }
@@ -892,18 +1301,21 @@ function pageDialog() {
   if (!dlg.open) { if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', ''); }
 }
 function libClick(type) { ui.multi.clear(); addVisual(type); }
-function changeType(v, type) {
+function changeType(v, kind) {
+  const e = BY_KIND[kind], type = e.ds;
+  if (type === v.type) { const nv = applyKind(clone(v), kind, model()), a = pg().visuals; a[a.indexOf(v)] = nv; ui.vdata.delete(v.id); renderPage(); openSheet(nv.id); save(); return; }
   const d = vDefaults(type, model()), keep = ['id', 'x', 'y', 'w', 'h', 'title', 'titleAuto', 'notes', 'ov', 'hidden'];
-  if (DATA_TYPES.includes(v.type) && DATA_TYPES.includes(type)) keep.push('mid', 'paramId', 'sort', 'ref', 'drill');
+  if (DATA_TYPES.includes(v.type) && DATA_TYPES.includes(type)) keep.push('mid', 'paramId', 'sort', 'ref', 'drill', 'ms');
+  if (['matrix', 'decomp'].includes(v.type) && ['matrix', 'decomp'].includes(type)) keep.push('sub');
   if (MULTI.includes(v.type) && MULTI.includes(type)) keep.push('m2', 'legend', 'mode');
   if (v.dim && d.dim && !(type === 'slicer' && D.isTime(v.dim))) keep.push('dim', 'periods');
-  const nv = { ...d }; keep.forEach(k => nv[k] = v[k]);
+  const nv = { ...d }; keep.forEach(k => nv[k] = v[k]); applyKind(nv, kind, model());
   const a = pg().visuals; a[a.indexOf(v)] = nv;
   ui.hl = null; ui.vdata.delete(v.id); delete ui.slicerSel[v.id]; delete ui.paramSel[v.id];
   renderPage(); openSheet(nv.id); save();
 }
 function flipOne(id, on) { if (on === undefined) on = !ui.flipped.has(id); animateFlip([id], on); if (on) setTimeout(() => $(`textarea[data-notes="${id}"]`)?.focus({ preventScroll: true }), 480); }
-function animateFlip(ids, on) { requestAnimationFrame(() => requestAnimationFrame(() => ids.forEach(id => { on ? ui.flipped.add(id) : ui.flipped.delete(id); document.querySelector(`.vis[data-id="${id}"]`)?.classList.toggle('flipped', on); }))); }
+function animateFlip(ids, on) { requestAnimationFrame(() => requestAnimationFrame(() => { ids.forEach(id => { on ? ui.flipped.add(id) : ui.flipped.delete(id); document.querySelector(`.vis[data-id="${id}"]`)?.classList.toggle('flipped', on); }); drawSel(); })); }
 function setNotesMode(m) { const o = cur(); o.notesMode = m; ui.flipped = new Set(); renderPage(); if (m === 'flip') animateFlip(pg().visuals.map(v => v.id), true); renderPanel(`[data-act=notesmode][data-val=${m}]`); save(); }
 function applyBm(id, quiet) { const p = pg(), bm = p.bookmarks.find(b => b.id === id); if (!bm) return; p.visuals.forEach(v => { if (bm.affects.includes(v.id)) v.hidden = bm.hidden.includes(v.id); }); p.activeBm = id; ui.dropOpen = null; renderPage(); if (!quiet) refreshSide(); save(); }
 function moveZ(id, how) { const a = pg().visuals, i = a.findIndex(v => v.id === id); if (i < 0) return; const [v] = a.splice(i, 1); const j = how === 'front' ? a.length : how === 'back' ? 0 : how === 'fwd' ? Math.min(a.length, i + 1) : Math.max(0, i - 1); a.splice(j, 0, v); renderPage(); save(); }
@@ -937,7 +1349,7 @@ function nudge(key) {
   const lo = Math.min(...vs.map(v => v[ax])), hi = Math.max(...vs.map(v => v[ax] + v[sz]));
   const to = g.snap ? (dir > 0 ? Math.floor(lo / g.size) + 1 : Math.ceil(lo / g.size) - 1) * g.size : lo + dir;
   const d = clamp(to - lo, -lo, (ax === 'x' ? pw() : ph()) - hi); if (!d) return;
-  vs.forEach(v => { v[ax] += d; const el = document.querySelector(`.vis[data-id="${v.id}"]`); if (el) el.style[ax === 'x' ? 'left' : 'top'] = v[ax] + 'px'; });
+  vs.forEach(v => { v[ax] += d; const el = document.querySelector(`.vis[data-id="${v.id}"]`); if (el) el.style[ax === 'x' ? 'left' : 'top'] = v[ax] + 'px'; syncSelBox(v.id); });
   if (cur().notesMode === 'side' || hasBound(vs)) renderPage();
   syncPos(); save();
 }
@@ -989,6 +1401,7 @@ function fitModel(v, md) {
   if (v.mid && !ms.has(v.mid)) v.mid = d.mid;
   if (v.m2 && !['ly', 'bud'].includes(v.m2) && !ms.has(v.m2)) v.m2 = '';
   v.params = (v.params || []).filter(id => ms.has(id)); if (!v.params.length) v.params = d.params;
+  v.ms = (v.ms || []).filter(id => ms.has(id)); if (v.m3 && !ms.has(v.m3)) v.m3 = '';
   const dim0 = v.dim, sub0 = (v.sub || []).join();
   if (!okD(v.dim)) { v.dim = d.dim; v.periods = d.periods; }
   if (!okD(v.legend)) v.legend = '';
@@ -1024,9 +1437,9 @@ function pasteClip(at) {
   renderPage(); setSel(ui.sel); renderPanel(); save();
   toast(nVis(nv, 'Pasted') + (skipped ? `. ${skipped} not pasted: templates hold layout elements only` : ''), ['Undo', () => removeVisuals([...mine])]);
 }
-function changeTypeUndo(v, type) {
-  const p = pg(), old = clone(v); changeType(v, type);
-  toast(`Changed to ${TYPES[type].name.toLowerCase()}`, ['Undo', () => { const i = p.visuals.findIndex(x => x.id === old.id); if (i < 0) return; p.visuals[i] = old; ui.vdata.delete(old.id); if (p === pg() && ui.view === 'editor') { renderPage(); openSheet(old.id); } save(); }]);
+function changeTypeUndo(v, kind) {
+  const p = pg(), old = clone(v); changeType(v, kind);
+  toast(`Changed to ${BY_KIND[kind].name.toLowerCase()}`, ['Undo', () => { const i = p.visuals.findIndex(x => x.id === old.id); if (i < 0) return; p.visuals[i] = old; ui.vdata.delete(old.id); if (p === pg() && ui.view === 'editor') { renderPage(); openSheet(old.id); } save(); }]);
 }
 
 /* ---------- visual menu ---------- */
@@ -1046,8 +1459,7 @@ function menuHTML() {
   const { el, view, ctx } = vmenu, v = ctx.id ? findV(ctx.id) : null, n = v ? selIds().length : 0, it = (val, icon, label, ex = '') => `<button role="menuitem" data-act="vm" data-val="${val}" ${ex}>${I[icon]}<span>${label}</span></button>`;
   const paste = it('paste', 'paste', 'Paste', ui.clip ? '' : 'disabled');
   if (view === 'types') {
-    const types = Object.entries(TYPES).filter(([k]) => ui.mode !== 'tpl' || LAYOUT_TYPES.includes(k));
-    el.innerHTML = `${it('back', 'back', 'Change type')}<div class="vmtypes">${types.map(([k, t]) => `<button role="menuitem" data-act="vmtype" data-type="${k}" ${k === v.type ? 'aria-current="true" disabled' : ''}>${I[k]}<span>${t.name}</span></button>`).join('')}</div>`;
+    el.innerHTML = `${it('back', 'back', 'Change type')}<div class="vmtypes">${GROUPS.map(([g, gn]) => { const es = libKinds().filter(e => e.group === g); return es.length ? `<div class="vmgrp">${gn}</div>${es.map(e => `<button role="menuitem" data-act="vmtype" data-type="${e.kind}" ${e.kind === v.kind ? 'aria-current="true" disabled' : ''}>${I[e.ds]}<span>${esc(e.name)}</span></button>`).join('')}` : ''; }).join('')}</div>`;
   } else if (!v) el.innerHTML = paste;
   else el.innerHTML = `<div class="vmhead">${esc(n > 1 ? `${n} visuals` : vName(v))}</div>${n > 1 ? '' : it('types', 'swap', 'Change type') + (ui.mode === 'tpl' ? '' : it('notes', 'notes', ui.flipped.has(v.id) ? 'Hide notes' : 'Notes'))}${it('copy', 'copy', 'Copy')}${paste}<span class="sep"></span>${it('delete', 'trash', 'Delete', 'class="danger"')}`;
   const w = el.offsetWidth, h = el.offsetHeight;
@@ -1111,7 +1523,7 @@ document.addEventListener('pointerdown', e => {
   const o = cur(), kind = e.pointerType;
   const draws = ui.mode === 'wf' && e.button === 0 && (kind === 'pen' ? (ui.sk.on || o.pencilDraws === true) : kind === 'touch' ? (ui.sk.on && o.fingerDraws === true) : ui.sk.on);
   if (draws && !e.target.closest('textarea,.nhead button,.vhdr')) return sketchDown(e, page);
-  const el = e.target.closest('.vis[data-id]');
+  const sb = e.target.closest('.selbox'), el = e.target.closest('.vis[data-id]') || (sb ? document.querySelector(`.vis[data-id="${sb.dataset.for}"]`) : null);
   if (!el) {   // a double-tap on empty canvas opens the menu (Paste)
     clearSel(); if (e.button !== 0) return;
     const now = Date.now(), l = ui.lastE;
@@ -1129,7 +1541,7 @@ document.addEventListener('pointerdown', e => {
   const group = !resize && ui.multi.has(v.id) ? pg().visuals.filter(x => ui.multi.has(x.id)).map(x => ({ v: x, x: x.x, y: x.y, el: document.querySelector(`.vis[data-id="${x.id}"]`) })) : null;
   if (!group && ui.multi.size) ui.multi.clear();
   const was = ui.sel; if (!group) { setSel(v.id); if (ui.panel === 'visual' && was !== v.id) renderPanel(); else if (was !== v.id) refreshSide(); }
-  el.setPointerCapture(e.pointerId);
+  try { el.setPointerCapture(e.pointerId); } catch (_) {}   // a pointer that has already lifted (a very quick tap) cannot be captured
   const mv = ev => {
     const dx = (ev.clientX - st.x) / ui.scale, dy = (ev.clientY - st.y) / ui.scale;
     if (!moved && Math.abs(dx) + Math.abs(dy) < 4) return;
@@ -1140,12 +1552,12 @@ document.addEventListener('pointerdown', e => {
       if (dir.includes('s')) h = clamp(snapV(st.vy + st.vh + dy) - st.vy, mn, ph() - st.vy);
       if (dir.includes('w')) { x = clamp(snapV(st.vx + dx), 0, st.vx + st.vw - mn); w = st.vx + st.vw - x; }
       if (dir.includes('n')) { y = clamp(snapV(st.vy + dy), 0, st.vy + st.vh - mn); h = st.vy + st.vh - y; }
-      Object.assign(v, { x, y, w, h }); Object.assign(el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
+      Object.assign(v, { x, y, w, h }); Object.assign(el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }); syncSelBox(v.id);
     } else if (group) {
       const gx0 = Math.min(...group.map(g => g.x)), gx1 = Math.max(...group.map(g => g.x + g.v.w)), gy0 = Math.min(...group.map(g => g.y)), gy1 = Math.max(...group.map(g => g.y + g.v.h));
       const mx = clamp(snapV(st.vx + dx) - st.vx, -gx0, pw() - gx1), my = clamp(snapV(st.vy + dy) - st.vy, -gy0, ph() - gy1);
-      group.forEach(g => { g.v.x = g.x + mx; g.v.y = g.y + my; if (g.el) { g.el.style.left = g.v.x + 'px'; g.el.style.top = g.v.y + 'px'; } });
-    } else { v.x = clamp(snapV(st.vx + dx), 0, pw() - v.w); v.y = clamp(snapV(st.vy + dy), 0, ph() - v.h); el.style.left = v.x + 'px'; el.style.top = v.y + 'px'; }
+      group.forEach(g => { g.v.x = g.x + mx; g.v.y = g.y + my; if (g.el) { g.el.style.left = g.v.x + 'px'; g.el.style.top = g.v.y + 'px'; } syncSelBox(g.v.id); });
+    } else { v.x = clamp(snapV(st.vx + dx), 0, pw() - v.w); v.y = clamp(snapV(st.vy + dy), 0, ph() - v.h); el.style.left = v.x + 'px'; el.style.top = v.y + 'px'; syncSelBox(v.id); }
   };
   dragCancel = () => {
     dragCancel = null; el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); el.classList.remove('dragging');
@@ -1184,14 +1596,14 @@ const touchEnd = e => {
   if (gesture && touches.size === 0) { if (!gesture.moved && Date.now() - gesture.t < 450 && ui.sk.on) { if (gesture.max >= 3) skRedo(); else skUndo(); } gesture = null; }
 };
 // iPad Safari can still pan the stage under touch-action:none, which cancels the drag. Block the native pan on visuals and while drawing.
-document.addEventListener('touchmove', e => { if (ui.view === 'editor' && (ui.drawing || (e.touches && e.touches.length > 1 && e.target.closest && e.target.closest('#stage')) || (e.target.closest && e.target.closest('#page .vis[data-id]') && !e.target.closest('textarea')))) e.preventDefault(); }, { passive: false });
+document.addEventListener('touchmove', e => { if (ui.view === 'editor' && (ui.drawing || (e.touches && e.touches.length > 1 && e.target.closest && e.target.closest('#stage')) || (e.target.closest && e.target.closest('#page .vis[data-id], #page .selbox') && !e.target.closest('textarea')))) e.preventDefault(); }, { passive: false });
 // Right-click on the page: the tool ring in Sketch mode, otherwise the visual menu (or Paste on empty canvas).
 // A notes field keeps the browser's own menu.
 document.addEventListener('contextmenu', e => {
   if (ui.view !== 'editor' || !e.target.closest('#page')) return;
   if (ui.sk.on && ui.mode === 'wf') { e.preventDefault(); openRing(e.clientX, e.clientY, null); return; }
   if (e.target.closest('textarea,input')) return;
-  e.preventDefault(); const el = e.target.closest('.vis[data-id]'); openMenu(e.clientX, e.clientY, el ? el.dataset.id : null);
+  e.preventDefault(); const el = e.target.closest('.vis[data-id]'), sb = e.target.closest('.selbox'); openMenu(e.clientX, e.clientY, el ? el.dataset.id : sb ? sb.dataset.for : null);
 });
 // Safari's own pinch would zoom the whole app instead of the canvas
 document.addEventListener('gesturestart', e => { if (ui.view === 'editor') e.preventDefault(); });
@@ -1203,9 +1615,10 @@ function clickVisual(v, target, ev) {
   ui.last = { id: v.id, t: now }; ui.hlBefore = ui.hl;
   openSheet(v.id);
   if (v.type === 'button') { if (v.action === 'bookmark' && v.bmId) applyBm(v.bmId); return; }
+  if (v.type === 'bmnav') { const b = target.closest('[data-bm]'); if (b) applyBm(b.dataset.bm); return; }
   if (v.type === 'slicer') {
     if (v.sStyle === 'param') { const p = target.closest('[data-p]'); if (p) { ui.paramSel[v.id] = +p.dataset.p; renderPage(); } return; }
-    if (v.sStyle === 'date') return;
+    if (['date', 'relative', 'text'].includes(v.sStyle)) return;
     if (v.sStyle === 'dropdown') {
       if (target.closest('[data-dd]')) { ui.dropOpen = ui.dropOpen === v.id ? null : v.id; renderPage(); return; }
       if (target.closest('[data-all]')) { delete ui.slicerSel[v.id]; ui.dropOpen = null; renderPage(); return; }
@@ -1215,7 +1628,7 @@ function clickVisual(v, target, ev) {
     return;
   }
   const di = target.closest('[data-i]');
-  if (di && v.dim && !D.isTime(v.dim) && ['column', 'bar', 'donut', 'table'].includes(v.type)) {
+  if (di && v.dim && !D.isTime(v.dim) && ['column', 'bar', 'donut', 'table', 'funnel', 'treemap', 'waterfall', 'scatter'].includes(v.type)) {
     const d = ui.vdata.get(v.id), key = d ? d.keys[+di.dataset.i] : +di.dataset.i;
     const same = ui.hl && ui.hl.i === key && ui.hl.dim === v.dim;
     ui.hl = same ? null : { src: v.id, dim: v.dim, i: key }; ui.dropOpen = null; renderPage();
@@ -1224,12 +1637,12 @@ function clickVisual(v, target, ev) {
 function libDown(e, b) {
   if (e.button !== 0) return; e.preventDefault();
   const type = b.dataset.type, st = { x: e.clientX, y: e.clientY }; let ghost = null;
-  const mv = ev => { if (!ghost && Math.hypot(ev.clientX - st.x, ev.clientY - st.y) < 6) return; if (!ghost) { ghost = document.createElement('div'); ghost.className = 'dragghost'; ghost.textContent = TYPES[type].name; document.body.appendChild(ghost); } ghost.style.left = ev.clientX + 'px'; ghost.style.top = ev.clientY + 'px'; };
+  const mv = ev => { if (!ghost && Math.hypot(ev.clientX - st.x, ev.clientY - st.y) < 6) return; if (!ghost) { ghost = document.createElement('div'); ghost.className = 'dragghost'; ghost.textContent = BY_KIND[type].name; document.body.appendChild(ghost); } ghost.style.left = ev.clientX + 'px'; ghost.style.top = ev.clientY + 'px'; };
   const up = ev => {
     window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
     if (!ghost) { libClick(type); return; }
-    ghost.remove(); const pg = $('#page').getBoundingClientRect(), T = TYPES[type];
-    if (ev.clientX >= pg.left && ev.clientX <= pg.right && ev.clientY >= pg.top && ev.clientY <= pg.bottom) addVisual(type, (ev.clientX - pg.left) / ui.scale - T.w / 2, (ev.clientY - pg.top) / ui.scale - T.h / 2);
+    ghost.remove(); const pg = $('#page').getBoundingClientRect(), [w, h] = kSize(BY_KIND[type]);
+    if (ev.clientX >= pg.left && ev.clientX <= pg.right && ev.clientY >= pg.top && ev.clientY <= pg.bottom) addVisual(type, (ev.clientX - pg.left) / ui.scale - w / 2, (ev.clientY - pg.top) / ui.scale - h / 2);
   };
   window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
 }
@@ -1357,12 +1770,12 @@ function showQS(s) {
 }
 function qsMenu() {
   if (!qs) return; clearTimeout(qs.t); qs.t = setTimeout(clearQS, 20000);
-  qs.el.innerHTML = `<span class="lab">Make this a</span>${Object.entries(TYPES).map(([k, t]) => `<button data-act="qstype" data-type="${k}" aria-label="${t.name}" title="${t.name}">${I[k]}</button>`).join('')}<button data-act="qsclose" aria-label="Keep the drawing">${I.x}</button>`;
+  qs.el.innerHTML = `<span class="lab">Make this a</span>${VISUALS.filter(e => e.group !== 'comp').map(e => `<button data-act="qstype" data-type="${e.kind}" aria-label="${esc(e.name)}" title="${esc(e.name)}">${I[e.ds]}</button>`).join('')}<button data-act="qsclose" aria-label="Keep the drawing">${I.x}</button>`;
 }
-function qsMake(type) {
+function qsMake(kind) {
   if (!qs) return;
   const { s, box } = qs, w = clamp(snapV(box.w), 30, pw()), h = clamp(snapV(box.h), 30, ph());
-  const v = mkV(type, clamp(snapV(box.x), 0, pw() - w), clamp(snapV(box.y), 0, ph() - h), w, h, {}, model());
+  const v = applyKind(mkV(BY_KIND[kind].ds, clamp(snapV(box.x), 0, pw() - w), clamp(snapV(box.y), 0, ph() - h), w, h, {}, model()), kind, model());
   pg().visuals.push(v); pg().sketch = pg().sketch.filter(x => x !== s); clearQS();
   renderPage(); renderSkTools(); openSheet(v.id); save();
 }
@@ -1559,7 +1972,8 @@ function cleanupRefs() {
     if (v.legend && !dimIds.includes(v.legend)) v.legend = '';
     if (v.mid && !mIds.includes(v.mid)) v.mid = mIds[0];
     if (v.m2 && !['ly', 'bud'].includes(v.m2) && !mIds.includes(v.m2)) v.m2 = '';
-    v.params = (v.params || []).filter(id => mIds.includes(id));
+    v.params = (v.params || []).filter(id => mIds.includes(id)); v.ms = (v.ms || []).filter(id => mIds.includes(id));
+    if (v.m3 && !mIds.includes(v.m3)) v.m3 = '';
     if (v.sub?.length) v.sub = v.sub.filter(k => D.isTime(k) || dimIds.includes(k));
     if (v.cols && !D.isTime(v.cols) && !dimIds.includes(v.cols)) v.cols = '';
   }
@@ -1596,7 +2010,7 @@ document.addEventListener('click', e => {
     case 'arrange': arrange(b.dataset.val); break;
     // A menu opened by a second touch can appear under the finger: only a press that began after it opened counts.
     case 'vm': if (vmenu && ui.downT > vmenu.t) vmAct(b.dataset.val); break;
-    case 'vmtype': { if (!vmenu || ui.downT < vmenu.t) break; const mv = vmenu && findV(vmenu.ctx.id); closeMenu(); if (mv && mv.type !== b.dataset.type) changeTypeUndo(mv, b.dataset.type); break; }
+    case 'vmtype': { if (!vmenu || ui.downT < vmenu.t) break; const mv = vmenu && findV(vmenu.ctx.id); closeMenu(); if (mv && mv.kind !== b.dataset.type) changeTypeUndo(mv, b.dataset.type); break; }
     case 'libmin': ui.libMin = !ui.libMin; try { localStorage.setItem('datasketch-libmin', ui.libMin ? '1' : '0'); } catch (e) {} $('.lib').outerHTML = libHTML(); fit(); break;
     case 'gopage': if (id !== pg().id) goPage(id); break;
     case 'addpage': addPage(); break;
@@ -1614,7 +2028,7 @@ document.addEventListener('click', e => {
     case 'clearlogo': o.settings.logo = null; renderPage(); renderPanel(); save(); break;
     case 'layouteye': o.hideLayout = !o.hideLayout; renderPage(); renderPanel('[data-act=layouteye]'); save(); break;
     case 'imgclear': v.src = null; renderPage(); renderPanel(); save(); break;
-    case 'mode': v.mode = b.dataset.val; renderPage(); renderPanel(`[data-act=mode][data-val=${v.mode}]`); save(); break;
+    case 'mode': v.mode = b.dataset.val; syncKind(v); renderPage(); renderPanel(`[data-act=mode][data-val=${v.mode}]`); save(); break;
     case 'gomeasure': ui.mOpen = mOf(v); showTab('data'); setTimeout(() => $(`details[data-mopen="${ui.mOpen}"]`)?.scrollIntoView({ block: 'start' }), 30); break;
     case 'flipnote': ui.panelOpen = false; $('#panel').classList.remove('open'); if (v.hidden) { v.hidden = false; renderPage(); } flipOne(v.id, true); break;
     case 'dup': { const g = o.grid.size, c = { ...clone(v), id: uid(), x: clamp(v.x + g * 2, 0, pw() - v.w), y: clamp(v.y + g * 2, 0, ph() - v.h) }; pg().visuals.push(c); renderPage(); openSheet(c.id); save(); break; }
@@ -1650,6 +2064,8 @@ document.addEventListener('click', e => {
       break;
     }
     case 'theme': themeDialog(); break;
+    case 'spec': specDialog(); break;
+    case 'dlspec': download(`DataSketch build spec - ${(ui.mode === 'tpl' ? o.client : o.name).replace(/[^\w -]/g, '')}.json`, buildSpec(), 'application/json'); break;
     case 'dljson': download(`${(ui.mode === 'tpl' ? o.client : (tplOf(o)?.client || o.name)).replace(/[^\w -]/g, '')} theme.json`, themeJSON(), 'application/json'); break;
     case 'copyjson': { const t = $('#themeTxt'); const done = () => { b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy', 1600); }; (navigator.clipboard ? navigator.clipboard.writeText(t.value) : Promise.reject()).then(done).catch(() => { t.select(); try { document.execCommand('copy'); done(); } catch (_) { b.textContent = 'Select and copy'; } }); break; }
     case 'qsmake': qsMenu(); break;
@@ -1721,13 +2137,15 @@ document.addEventListener('input', e => {
   if ('dmem' in ds) { model().dims.find(d => d.id === ds.dmem).members = t.value; renderPage(); save(); return; }
   if ('cur' in ds) { model().currency = t.value; renderPage(); save(); return; }
   const v = ui.sel ? findV(ui.sel) : null; if (!v) return;
-  if ('mxsub' in ds) { const i = +ds.mxsub; if (t.value) v.sub[i] = t.value; else v.sub.splice(i, 1); if (v.cols === t.value) v.cols = ''; v.open = []; renderPage(); renderPanel(t.value ? `[data-mxsub="${i}"]` : '[data-v=dim]'); save(); return; }
+  if ('mxsub' in ds) { const i = +ds.mxsub; v.sub = v.sub || []; if (t.value) v.sub[i] = t.value; else v.sub.splice(i, 1); if (v.cols === t.value) v.cols = ''; v.open = []; renderPage(); renderPanel(t.value ? `[data-mxsub="${i}"]` : '[data-v=dim]'); save(); return; }
+  if ('kind' in ds) { changeType(v, t.value); renderPanel('[data-kind=kind]'); return; }
+  if ('ms' in ds) { v.ms = (v.ms || []).filter(x => x !== ds.ms); if (t.checked) { const order = model().measures.map(m => m.id); v.ms.push(ds.ms); v.ms.sort((a, b) => order.indexOf(a) - order.indexOf(b)); } renderPage(); renderPanel(`[data-ms="${ds.ms}"]`); save(); return; }
   if ('pm' in ds) { v.params = v.params.filter(x => x !== ds.pm); if (t.checked) { const order = model().measures.map(m => m.id); v.params.push(ds.pm); v.params.sort((a, b) => order.indexOf(a) - order.indexOf(b)); } ui.paramSel[v.id] = 0; renderPage(); save(); return; }
   if ('v' in ds) {
     const k = ds.v;
     if (k === 'mid' && t.value === '__newm') { const m = addMeasure(); v.mid = m.id; renderPage(); ui.mOpen = m.id; showTab('data'); save(); setTimeout(() => $(`[data-mf=name][data-id="${m.id}"]`)?.select(), 30); return; }
     if (k === 'dim' && t.value === '__newdim') { const d = addDim(); v.dim = d.id; renderPage(); showTab('data'); save(); setTimeout(() => $(`[data-dname="${d.id}"]`)?.select(), 30); return; }
-    if (k === 'periods') { if (t.value === '') return; v.periods = clamp(parseInt(t.value) || 1, 1, D.TIME_MAX[periodKey(v)] || 24); }
+    if (k === 'periods') { if (t.value === '') return; v.periods = clamp(parseInt(t.value) || 1, 1, D.TIME_MAX[periodKey(v)] || D.N_MONTHS); }
     else if (k === 'cols') { v.cols = t.value; if (D.isTime(t.value)) v.periods = D.TIME_PERIODS[t.value]; }
     else if (k === 'bind') {
       v.bind = t.value;
@@ -1738,12 +2156,12 @@ document.addEventListener('input', e => {
     }
     else if (k === 'title') { v.title = t.value; v.titleAuto = t.value.trim() === ''; }
     else if (k === 'target') { v.action = t.value ? 'bookmark' : 'none'; v.bmId = t.value; }
-    else if (k === 'sStyle') { v.sStyle = t.value; const sz = SLICER_SIZES[t.value]; v.w = sz[0]; v.h = sz[1]; v.x = clamp(v.x, 0, pw() - v.w); v.y = clamp(v.y, 0, ph() - v.h); if (D.isTime(v.dim) || !v.dim) v.dim = model().dims[0]?.id || ''; delete ui.slicerSel[v.id]; }
+    else if (k === 'sStyle') { v.sStyle = t.value; const sz = SLICER_SIZES[t.value] || SLICER_SIZES.list; v.w = sz[0]; v.h = sz[1]; v.x = clamp(v.x, 0, pw() - v.w); v.y = clamp(v.y, 0, ph() - v.h); if (D.isTime(v.dim) || !v.dim) v.dim = model().dims[0]?.id || ''; delete ui.slicerSel[v.id]; }
     else if (k === 'from' || k === 'to') v[k] = +t.value;
     else if (k === 'dim') { v.dim = t.value; if (v.type === 'matrix') v.open = []; if (D.isTime(v.dim)) v.periods = D.TIME_PERIODS[v.dim]; if (v.legend === v.dim) v.legend = ''; delete ui.slicerSel[v.id]; if (ui.hl && ui.hl.src === v.id) ui.hl = null; }
     else v[k] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? (t.value === '' ? v[k] : +t.value) : t.value;
     if (k === 'paramId' && t.value) ui.paramSel[t.value] = ui.paramSel[t.value] || 0;
-    renderPage();
+    syncKind(v); renderPage();
     if (t.tagName === 'SELECT' || t.type === 'checkbox') renderPanel(`[data-v=${k}]`);
     else { const ti = $('[data-v=title]'); if (ti && v.titleAuto) ti.placeholder = autoTitle(v); }
     if (k === 'hidden' || k === 'label' || k === 'text') refreshSide();
@@ -1758,9 +2176,10 @@ document.addEventListener('change', e => {
   const t = e.target;
   if (t.id === 'zoom') { ui.zoom = t.value; fit(); syncZoom(); return; }
   if (t.dataset.pos) {
-    const v = ui.sel ? findV(ui.sel) : null, k = t.dataset.pos, n = Math.round(+t.value); if (!v || t.value === '' || !isFinite(n)) return;
+    // The field's own visual: a value left in the field applies to it, not to a visual tapped since.
+    const v = findV(t.dataset.vid), k = t.dataset.pos, n = Math.round(+t.value); if (!v || t.value === '' || !isFinite(n)) return;
     if (k === 'w') v.w = clamp(n, 15, pw() - v.x); else if (k === 'h') v.h = clamp(n, 15, ph() - v.y); else if (k === 'x') v.x = clamp(n, 0, pw() - v.w); else v.y = clamp(n, 0, ph() - v.h);
-    t.value = v[k]; renderPage(); save(); return;
+    t.value = v[k]; renderPage(); syncPos(); save(); return;
   }
   if (t.dataset.cs) { const s = cur().settings, k = t.dataset.cs; if (k === 'preset') { if (t.value !== 'custom') setSize(...t.value.split('x').map(Number)); return; } if (t.value === '') return; setSize(k === 'w' ? +t.value : s.pageW, k === 'h' ? +t.value : s.pageH); return; }
   const f = t.files && t.files[0]; if (!f) return;

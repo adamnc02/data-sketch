@@ -6,7 +6,7 @@ model, so clients react to the layout and the story rather than to real numbers.
 client's styling and page layout; wireframes have pages, bookmarks, layers, notes and Pencil sketches.
 
 Live at **https://adamnc02.github.io/data-sketch/**, served by GitHub Pages from the root of `main`, and
-made to be added to an iPad Home Screen. **Status: 1.5.0.**
+made to be added to an iPad Home Screen. **Status: 1.6.0.**
 
 ## Stack
 
@@ -52,10 +52,20 @@ offline once loaded.
   it (or still on the page), and loses links to bookmarks or slicers the new page does not have. In another
   wireframe, measures and fields its data model does not have go back to that model's defaults. Templates
   take layout elements only.
-- **Visuals:** card, column, bar, line, area, donut, table, matrix, slicer (list, dropdown, tiles, date range, field
-  parameter), button, page navigator, shape, text box and image. Tapping a type in the library always adds one; Change type
-  in the visual menu changes the selected visual. The library collapses to icons, and on wide screens (iPad
-  landscape, desktop) the side panel button in the top bar hides the right panel to give the canvas more room.
+- **Visuals:** every native Power BI visual a report uses, grouped in the library as in Power BI: cards (new card
+  with one or several tiles, classic card, multi-row card, KPI, gauge), bar and column (clustered, stacked, 100% stacked,
+  and line and clustered or stacked column combos), line and area (line, area, stacked area), part-to-whole (pie,
+  donut, funnel, treemap, waterfall, scatter, decomposition tree), table and matrix, slicers (list, dropdown, date
+  range, relative date, list with levels, button, field parameter, text search), and navigation (button, page
+  navigator, bookmark navigator, shape, text box, image). Each one is drawn from the data model and reacts to slicers
+  and cross-highlighting. Tapping an entry always adds one; Change type in the visual menu changes the selected
+  visual, and the edit sheet's **Visual** picker switches between the variants of the same chart.
+- **Library components:** the house patterns from the visual locker (animated KPI card, app card, KPI tiles, calendar
+  heatmap, segmented target bars, data model diagram, KPI and view switchers, slide-out filter pane, info tooltip,
+  toggle switch legend, left navigation rail, slicer with row counts, tables with chips, status icons or a tornado)
+  as one visual each, drawn from the data model, for the build to copy.
+- **Power BI wells:** every visual knows its Power BI visual type and the data roles it fills. The edit sheet lists
+  each well (label and role name, for example X-axis `Category`) with the measures and fields in it.
 - **Matrix:** up to three row levels (dimensions, or Year, Quarter and Month) with + and − to expand and
   collapse each group, Expand all and Collapse all, subtotals on every group and a grand total. With no
   column field it shows the measure, last year and the change; with one (a dimension or a time level) it
@@ -90,6 +100,9 @@ offline once loaded.
 - **Gestures (any mode):** pinch to zoom, drag with two fingers to pan. In Sketch mode, a two-finger tap
   undoes and a three-finger tap redoes.
 - **Theme JSON:** a Power BI theme file from the current styling, to copy or download.
+- **Build spec:** a JSON file of the wireframe for building the report: canvas size, the template's layout, the data
+  model's measures and fields, and for each page every visual's Power BI visual type (or library component), position,
+  stacking order, title, wells with the measure and field names in them, notes and the page's bookmarks.
 
 ## Rules that must not be quietly undone
 
@@ -123,6 +136,13 @@ Full-backup import confirms in its own dialog. The Delete key and the visual men
 the exceptions: they act at once and their message offers Undo.
 
 ### All user text goes through `esc()` before it is put into HTML.
+
+### Power BI role names in `js/registry.js` come from a reference report, not from memory.
+They were read from the queryState of a PBIP with a sample of every native visual. A role the sample did not use is
+marked `seen: false`, and the build spec flags it `checkRole`.
+
+### Every visual has a `kind`; for column, bar, area and slicer visuals it follows the visual's fields.
+`syncKind()` runs after every field change and in `normalize()`, so older data and imports get one.
 
 ## Running it locally
 
